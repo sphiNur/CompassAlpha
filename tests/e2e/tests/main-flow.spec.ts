@@ -200,7 +200,9 @@ test('place an order', async () => {
 
 test('approve it', async () => {
   await openTab(page, 'approve');
-  await expect(storeLine()).toContainText('Central Kitchen');
+  // The page says whose orders these are: on its first line when the queue
+  // is one store's, with the store's cards when it is of several.
+  await expect(main()).toContainText('Central Kitchen');
   await expect(main().getByRole('heading', { name: 'E2E Admin' })).toBeVisible();
   // V1: no claim step; Approve and Reject are on the card at once.
   await expect(main().getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
