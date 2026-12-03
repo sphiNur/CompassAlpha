@@ -6,6 +6,7 @@
 import type { CatalogKey } from '@compass/i18n';
 import { readDecimalText } from '@compass/ui';
 import { QTY_TEXT_RE } from '@compass/contracts/limits';
+import { qtyMilliOrZero } from '@compass/contracts/quantity';
 
 export type ConfirmDecisionStatus = 'ok' | 'short' | 'wrong' | 'quality';
 
@@ -148,6 +149,60 @@ export function unboughtForStore<
   return items
     .filter((it) => it.status === 'unavailable' && demand.has(it.skuId))
     .map((it) => ({ ...it, orderedQty: demand.get(it.skuId)! }));
+}
+
+/**
+ * How a delivered line compares with what the store ordered:
+ *   - 'unordered' — the store did not order it (the purchaser added it, or
+ *                   it was split here from another store's order);
+ *   - 'more' / 'less' — delivered more or less than ordered;
+ *   - 'same'      — as ordered;
+ *   - 'unknown'   — the run does not say what this store ordered (a run
+ *                   planned before orders were kept per store).
+ */
+export type OrderedDiff = 'unordered' | 'more' | 'less' | 'same' | 'unknown';
+
+export interface OrderedInfo {
+  /** What the store ordered; null when it ordered none or the run does not say. */
+  orderedQty: string | null;
+  diff: OrderedDiff;
+}
+
+/**
+ * The delivered lines of one store with what the store ordered, the lines
+ * that differ first.
+ *
+ * The receiving row showed the delivered quantity alone, so a store could
+ * check that the goods were there, not that they were what it ordered.
+ * Lines the store did not order come first, then the ones delivered in
+ * another quantity, then the rest; inside each group the order is the
+ * list's own, so a row does not move while its verdict is given.
+ */
+export function withOrdered<T extends { skuId: string; qty: string }>(
+  lines: readonly T[],
+  perStoreDemand: ReadonlyArray<{ storeId: string; skuId: string; qty: string }>,
+  storeId: string | null,
+): Array<T & OrderedInfo> {
+  const mine = perStoreDemand.filter((d) => d.storeId === storeId);
+  const demand = new Map(mine.map((d) => [d.skuId, d.qty]));
+  // Nothing recorded for this store at all: the run does not know.
+  const known = mine.length > 0;
+  const rank: Record<OrderedDiff, number> = { unordered: 0, more: 1, less: 1, same: 2, unknown: 2 };
+  return lines
+    .map((line): T & OrderedInfo => {
+      if (!known) return { ...line, orderedQty: null, diff: 'unknown' };
+      const ordered = qtyMilliOrZero(demand.get(line.skuId));
+      if (ordered <= 0n) return { ...line, orderedQty: null, diff: 'unordered' };
+      const delivered = qtyMilliOrZero(line.qty);
+      return {
+        ...line,
+        orderedQty: demand.get(line.skuId)!,
+        diff: delivered > ordered ? 'more' : delivered < ordered ? 'less' : 'same',
+      };
+    })
+    .map((line, index) => ({ line, index }))
+    .sort((a, b) => rank[a.line.diff] - rank[b.line.diff] || a.index - b.index)
+    .map(({ line }) => line);
 }
 
 /**

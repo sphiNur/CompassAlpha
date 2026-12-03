@@ -2354,6 +2354,8 @@ export const en = {
   'confirm.issue.receivedQtyNotShort':
     '{max} is everything — choose "OK"; for a shortfall enter less than {max}.',
   'confirm.receivedOf': 'received {received} / {qty} {unit}',
+  'confirm.line.ordered': 'ordered {qty}',
+  'confirm.line.notOrdered': 'not ordered',
   'confirm.receivedPlusAmend':
     'received {received} + added in a correction {added} = {total} / {qty} {unit}',
   'confirm.issue.photoOf': 'Problem photo for {name}',

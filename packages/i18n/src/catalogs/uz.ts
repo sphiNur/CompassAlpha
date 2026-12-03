@@ -2238,6 +2238,8 @@ export const uz = {
   'confirm.issue.receivedQtyNotShort':
     '{max} — bu hammasi, «Yaxshi»ni tanlang; kamomad boʻlsa {max} dan kam kiriting.',
   'confirm.receivedOf': 'qabul qilindi {received} / {qty} {unit}',
+  'confirm.line.ordered': 'buyurtma {qty}',
+  'confirm.line.notOrdered': 'buyurtma qilinmagan',
   'confirm.receivedPlusAmend':
     'qabul qilindi {received} + tuzatishda {added} = {total} / {qty} {unit}',
   'confirm.issue.photoOf': '{name}: muammo surati',
