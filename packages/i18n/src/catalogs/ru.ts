@@ -2249,6 +2249,8 @@ export const ru = {
   'confirm.issue.receivedQtyNotShort':
     '{max} — это всё, выберите «OK»; при недостаче введите меньше {max}.',
   'confirm.receivedOf': 'получено {received} / {qty} {unit}',
+  'confirm.line.ordered': 'заказ {qty}',
+  'confirm.line.notOrdered': 'не заказывали',
   'confirm.receivedPlusAmend':
     'получено {received} + при исправлении {added} = {total} / {qty} {unit}',
   'confirm.issue.photoOf': 'Фото проблемы: {name}',

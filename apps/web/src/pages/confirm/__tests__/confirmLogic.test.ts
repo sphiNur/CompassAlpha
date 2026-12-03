@@ -19,6 +19,7 @@ import {
   unboughtForStore,
   verdictSummaryParts,
   withLineVerdict,
+  withOrdered,
   type ConfirmMainButtonState,
   type IssueFormFields,
 } from '../confirmLogic';
@@ -489,5 +490,69 @@ describe('the summary before signing (U4, CONF-20)', () => {
       { key: 'confirm.final.part.bad', n: 3 },
     ]);
     expect(verdictSummaryParts({ ok: 0, short: 0, bad: 0 })).toEqual([]);
+  });
+});
+
+describe('withOrdered: what the store ordered next to what was delivered', () => {
+  const line = (skuId: string, qty: string) => ({ skuId, qty, storeId: 'A' });
+  const demand = (skuId: string, qty: string, storeId = 'A') => ({ storeId, skuId, qty });
+
+  it('says ordered and delivered, and how they compare', () => {
+    const out = withOrdered(
+      [line('same', '5'), line('more', '10.3'), line('less', '2')],
+      [demand('same', '5.000'), demand('more', '5'), demand('less', '3')],
+      'A',
+    );
+    expect(out.map((l) => [l.skuId, l.orderedQty, l.diff])).toEqual([
+      ['more', '5', 'more'],
+      ['less', '3', 'less'],
+      ['same', '5.000', 'same'],
+    ]);
+  });
+
+  it('what the store did not order comes first, then the other differences, then the rest', () => {
+    const out = withOrdered(
+      [line('a', '1'), line('b', '2'), line('c', '9'), line('d', '1'), line('e', '4')],
+      [demand('a', '1'), demand('b', '1'), demand('d', '1'), demand('e', '5')],
+      'A',
+    );
+    expect(out.map((l) => [l.skuId, l.diff])).toEqual([
+      ['c', 'unordered'],
+      ['b', 'more'],
+      ['e', 'less'],
+      ['a', 'same'],
+      ['d', 'same'],
+    ]);
+    expect(out[0]?.orderedQty).toBeNull();
+  });
+
+  it('keeps the list’s own order inside a group, so a row does not move', () => {
+    const lines = [line('z', '1'), line('m', '1'), line('a', '1')];
+    const out = withOrdered(lines, [demand('z', '1'), demand('m', '1'), demand('a', '1')], 'A');
+    expect(out.map((l) => l.skuId)).toEqual(['z', 'm', 'a']);
+  });
+
+  it('another store’s order is not this store’s', () => {
+    const out = withOrdered([line('x', '2')], [demand('x', '2', 'B'), demand('y', '1')], 'A');
+    expect(out[0]).toMatchObject({ orderedQty: null, diff: 'unordered' });
+  });
+
+  it('an order of zero is no order', () => {
+    const out = withOrdered([line('x', '2')], [demand('x', '0'), demand('y', '1')], 'A');
+    expect(out[0]?.diff).toBe('unordered');
+  });
+
+  it('a run that does not say what this store ordered marks nothing', () => {
+    const out = withOrdered([line('x', '2'), line('y', '1')], [demand('x', '2', 'B')], 'A');
+    expect(out.map((l) => [l.skuId, l.orderedQty, l.diff])).toEqual([
+      ['x', null, 'unknown'],
+      ['y', null, 'unknown'],
+    ]);
+    expect(withOrdered([line('x', '2')], [], null)[0]?.diff).toBe('unknown');
+  });
+
+  it('keeps the line’s own fields', () => {
+    const out = withOrdered([{ ...line('x', '2'), confirmStatus: 'ok' }], [demand('x', '2')], 'A');
+    expect(out[0]).toMatchObject({ confirmStatus: 'ok', storeId: 'A', qty: '2' });
   });
 });

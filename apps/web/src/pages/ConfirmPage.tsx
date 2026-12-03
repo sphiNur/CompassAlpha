@@ -47,6 +47,7 @@ import {
   unboughtForStore,
   verdictSummaryParts,
   withLineVerdict,
+  withOrdered,
   type ConfirmDecisionStatus,
   type ItemVerdict,
   type ReceivingWait,
@@ -252,7 +253,12 @@ export function ConfirmPage() {
   // has handed them over (the server now refuses item confirms before
   // StoreDelivered). Until then the store sees the waiting state instead
   // of a list it could tick off for goods it has not received.
-  const myItems = myAllItems.filter((sp) => !!sp.deliveredAt);
+  // With what this store ordered, the lines that differ first.
+  const myItems = withOrdered(
+    myAllItems.filter((sp) => !!sp.deliveredAt),
+    detailQuery.data?.perStoreDemand ?? [],
+    currentStoreId,
+  );
   const awaitingDelivery = myAllItems.length > 0 && myItems.length === 0;
   /**
    * 2026-07-30 (flow review) — the receiving check used to be a no-op.
