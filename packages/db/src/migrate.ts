@@ -17,6 +17,10 @@
  *
  * `--pending` only lists the entries a run would apply (review OPS-10:
  * the deploy takes a backup first when there is one).
+ *
+ * Every run first prints the database it is about to work on, and refuses
+ * when `DATABASE_URL_DIRECT` and `DATABASE_URL` name different databases
+ * (`migrateTarget.ts`).
  */
 import { readdir, readFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
@@ -33,6 +37,15 @@ import {
   type JournalEntry,
 } from './migrationLint';
 import { LOCK_TIMEOUT, retryOnLockTimeout } from './migrateLocks';
+import {
+  ALLOW_SPLIT_TARGET,
+  compareTargets,
+  dbTarget,
+  describeTarget,
+  sameDatabase,
+  splitTargetMessage,
+  type DbIdentity,
+} from './migrateTarget';
 import { loadRepoEnv } from './repoEnv';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -202,12 +215,71 @@ async function checkNothingSkipped(
   );
 }
 
+/** What the server at `url` says about itself, over a connection of its own. */
+async function identityAt(url: string): Promise<DbIdentity> {
+  const probe = postgres(url, { max: 1, prepare: false, connect_timeout: 10, onnotice: () => {} });
+  try {
+    const [row] = await probe<DbIdentity[]>`
+      select current_database()::text as database,
+             (select oid::text from pg_database where datname = current_database()) as "databaseOid",
+             pg_postmaster_start_time()::text as "serverStartedAt"`;
+    if (!row) throw new Error('the server did not answer');
+    return row;
+  } finally {
+    await probe.end({ timeout: 5 });
+  }
+}
+
+/**
+ * Prints where this run leads and stops it when the app reads another
+ * database. Runs before anything is changed, `--pending` included, so the
+ * deploy learns of it before it takes the backup.
+ */
+async function checkTarget(url: string, source: string, appUrl: string | undefined): Promise<void> {
+  const target = dbTarget(url);
+  if (!target) {
+    throw new Error(`${source} is not a postgres:// connection string with a database name.`);
+  }
+  console.log(`[migrate] target: ${describeTarget(target, source)}`);
+
+  const comparison = compareTargets(target, appUrl ? dbTarget(appUrl) : null);
+  if (comparison.verdict === 'same') return;
+  let reason = comparison.reason;
+  if (comparison.verdict === 'ask') {
+    // Two spellings of one server are fine; the servers themselves say.
+    let identities: [DbIdentity, DbIdentity];
+    try {
+      identities = [await identityAt(url), await identityAt(appUrl as string)];
+    } catch (err) {
+      console.warn(
+        `[migrate] ⚠ ${reason}; could not confirm that both are the same database (${(err as Error).message}).`,
+      );
+      return;
+    }
+    if (sameDatabase(...identities)) return;
+    reason += ', and the two servers are not the same';
+  }
+  if (process.env[ALLOW_SPLIT_TARGET] === '1') {
+    console.warn(`[migrate] ⚠ ${ALLOW_SPLIT_TARGET}=1: ${reason}.`);
+    return;
+  }
+  // The message alone: a stack trace would bury what to do about it.
+  console.error(`[migrate] REFUSED: ${splitTargetMessage(reason)}`);
+  process.exit(1);
+}
+
 async function main() {
-  const url = process.env.DATABASE_URL_DIRECT ?? process.env.DATABASE_URL;
+  const direct = process.env.DATABASE_URL_DIRECT;
+  const url = direct ?? process.env.DATABASE_URL;
   if (!url) {
     console.error('DATABASE_URL not set');
     process.exit(1);
   }
+  await checkTarget(
+    url,
+    direct ? 'DATABASE_URL_DIRECT' : 'DATABASE_URL',
+    direct ? process.env.DATABASE_URL : undefined,
+  );
   // Review DB-01 (2026-11-09): the system context is set for the whole
   // session. Backfills under FORCE RLS used to rely on each file's
   // `set_config(..., true)`, which an earlier file's COMMIT cut down to a
