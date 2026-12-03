@@ -26,7 +26,9 @@ export function SignInScreen({ signIn }: { signIn: SignIn }) {
       <h1 className="text-old-display font-semibold">Compass</h1>
       {/* Outside Telegram there is no ID to share (AUTH-8: production
           browsers were asked to send an ID that was not on screen). */}
-      {!signIn.hasTelegramInitData ? null : (
+      {/* Nor when the sign-in data has expired: this person has access,
+          and asking the manager for it would not help. */}
+      {!signIn.hasTelegramInitData || signIn.reopen ? null : (
         <>
           <p className="text-old-body text-[var(--c-fg-muted)]">{i18n.t('auth.shareThisId')}</p>
           {/* 2026-10-21 audit CA-50 / A-14: the line above asks the user to
@@ -45,11 +47,22 @@ export function SignInScreen({ signIn }: { signIn: SignIn }) {
             : i18n.t('auth.loginTimeout.body')}
         </Banner>
       ) : null}
-      {errorText !== null ? (
+      {signIn.reopen ? (
+        /* Telegram's sign-in data is made when the app is opened and
+           accepted for a day. A Mini App left open longer could not sign
+           in again, and "please reopen the app" came without a way to
+           close it: the one button here does. */
+        <Banner tone="warn" title={i18n.t('auth.reopen.title')} data-testid="sign-in-reopen">
+          {i18n.t('auth.reopen.body')}
+        </Banner>
+      ) : errorText !== null ? (
         <Banner tone="danger" title={i18n.t('auth.errors.signInFailed')}>
           {/* The generic failure is already the title; don't say it twice. */}
           {errorText === i18n.t('auth.errors.signInFailed') ? null : errorText}
         </Banner>
+      ) : null}
+      {signIn.reopen ? (
+        <Button onClick={signIn.closeApp}>{i18n.t('auth.reopen.close')}</Button>
       ) : null}
       {showDevLogin ? (
         <DevPersonaPicker
@@ -68,8 +81,15 @@ export function SignInScreen({ signIn }: { signIn: SignIn }) {
       {signIn.canRetryInvite ? (
         <Button onClick={signIn.retryInvite}>{i18n.t('auth.retryInvite')}</Button>
       ) : null}
-      {showSignInButton ? (
-        <Button onClick={signIn.signInWithTelegram}>{i18n.t('auth.signIn')}</Button>
+      {/* With sign-in data this device also sees as too old, signing in
+          again sends the same data and fails the same way. */}
+      {showSignInButton && signIn.reopen !== 'reopen' ? (
+        <Button
+          variant={signIn.reopen ? 'secondary' : undefined}
+          onClick={signIn.signInWithTelegram}
+        >
+          {i18n.t('auth.signIn')}
+        </Button>
       ) : null}
       {showBrowserLogin ? (
         <BrowserLoginForm pending={signIn.browserLoginPending} onSubmit={signIn.signInInBrowser} />
