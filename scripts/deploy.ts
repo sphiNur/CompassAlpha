@@ -791,6 +791,8 @@ function unitsScript(): string {
     `sudo cp ${APP_DIR}/infra/systemd/compass-app-tunnel.service /etc/systemd/system/compass-app-tunnel.service`,
     `sudo cp ${APP_DIR}/infra/systemd/compass-origin-watch.service /etc/systemd/system/compass-origin-watch.service`,
     `sudo cp ${APP_DIR}/infra/systemd/compass-origin-watch.timer /etc/systemd/system/compass-origin-watch.timer`,
+    // Started by OnFailure= of the backup unit (infra/alert/compass-alert.sh).
+    `sudo cp '${APP_DIR}/infra/systemd/compass-alert@.service' '/etc/systemd/system/compass-alert@.service'`,
     `sudo install -m 755 ${APP_DIR}/infra/tunnel/compass-origin-watch.sh /usr/local/bin/compass-origin-watch`,
     'sudo systemctl daemon-reload',
     'sudo systemctl enable compass-api.service compass-worker.service',

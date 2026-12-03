@@ -452,21 +452,26 @@ optional off-site upload to any S3-compatible bucket.
   `systemctl status compass-backup.service`).
 - **Retention**: local dumps older than 14 days are deleted. Disk: 30 GB free,
   dumps are ~MB-scale.
-- **Off-site (optional)**: set `BACKUP_S3_BUCKET`, `BACKUP_S3_PREFIX`, and
-  `BACKUP_S3_ENDPOINT` in `.env`. Works with Yandex Object Storage / Tencent COS /
-  MinIO / AWS S3 via the `aws` CLI. Once a bucket is set, a failed upload or a
-  missing `aws` CLI fails the unit (exit 1, `[backup] ERROR: …` in the journal);
-  the local dump is kept. (Until 2026-10-30 both only logged WARN and exited 0.)
+- **Off-site**: set `BACKUP_S3_BUCKET`, `BACKUP_S3_PREFIX`, and
+  `BACKUP_S3_ENDPOINT` in `.env` ("Set up the off-site copy" below). Works with
+  any S3-compatible storage via the `aws` CLI. Once a bucket is set, a failed
+  upload or a missing `aws` CLI fails the unit (exit 1, `[backup] ERROR: …` in
+  the journal); the local dump is kept. Until a bucket is set every run says
+  `[backup] no off-site copy`: the dumps are then on the database's own disk,
+  and are lost with it.
 - **Failures** print one `[backup] FAILED (exit N) at line L: <command>` or
   `[backup] ERROR: …` line and exit non-zero, so the unit shows `failed`.
   A deploy refuses to start while that is so, or while the timer is
   stopped or the newest dump is over 26 hours old (`--allow-stale-backup`
   overrides), so a broken backup is noticed at the next deploy at the
-  latest. Nothing alerts when it happens yet. To add alerting the owner needs to choose:
-  where alerts go (Telegram chat/bot, email, ntfy topic, …), who receives
-  them, and whether a missing nightly run (not only a failed one) should
-  alert — e.g. an `OnFailure=` unit that posts to the chosen channel plus a
-  daily check that the newest dump is < 26 h old.
+  latest.
+- **Alerts**: a failed run starts `compass-alert@compass-backup.service`
+  (`OnFailure=`), which writes to the Telegram chat in
+  `ALERT_TELEGRAM_CHAT_ID` ("Alerts" below). A night with no run at all
+  (the timer stopped, the server off) is what `BACKUP_HEARTBEAT_URL` is
+  for: the script calls it after each run that worked, off-site copy
+  included, and the service behind it reports a call that did not come.
+  Both do nothing until they are set.
 - **Recovery target (M1.1)**: ≤ 24 h RPO, ≤ 1 h RTO. WAL streaming + sub-15-min
   RPO is on the M2 backlog.
 
@@ -495,6 +500,101 @@ ls -lh /home/ubuntu/compass-backups/
 sudo systemctl start compass-backup.service   # oneshot — returns when done
 journalctl -u compass-backup.service -n 50 --no-pager
 ```
+
+### Set up the off-site copy
+Once, on the server. The storage and its key are the owner's to choose;
+any S3-compatible bucket works. Give the key write access to that one
+bucket only, and keep the key out of the repository and out of chat.
+
+1. Install the `aws` CLI (`aws --version` must answer for the `ubuntu`
+   user; the unit's PATH is `/usr/local/bin:/usr/bin:/bin`).
+2. Put the key where the CLI reads it for that user:
+   `/home/ubuntu/.aws/credentials`, mode 600, with `aws_access_key_id`
+   and `aws_secret_access_key` under `[default]`.
+3. In the server's `.env`: `BACKUP_S3_BUCKET` (the bucket's name),
+   `BACKUP_S3_ENDPOINT` (the storage's URL; leave empty for AWS itself),
+   and `BACKUP_S3_PREFIX` if the dumps should not sit under
+   `compass-backups/`.
+4. Run one backup and read the journal ("Trigger an immediate backup"):
+   it must say `[backup] uploaded`. Then list the bucket and see the file.
+5. Set a lifecycle rule on the bucket (for example, delete after 90
+   days). The script removes old dumps from the server's disk only.
+
+The api and the worker do not read these settings; no restart is needed.
+
+### Alerts
+What tells the owner, and what does not yet:
+
+| What breaks | Who notices | Needs |
+|---|---|---|
+| A backup run fails (dump, check or upload) | `OnFailure=` → `infra/alert/compass-alert.sh` → Telegram | `ALERT_TELEGRAM_CHAT_ID` |
+| No backup ran at all | the heartbeat service, when its nightly call is missing | `BACKUP_HEARTBEAT_URL` |
+| The app does not answer from outside | `.github/workflows/probe.yml`, every 15 minutes | the repository variable `PROBE_BASE_URL`; for Telegram also the secrets `ALERT_TELEGRAM_BOT_TOKEN` and `ALERT_TELEGRAM_CHAT_ID` |
+| The worker stops while the api answers | nobody yet (`system.health` shows a growing `outboxOldestSec`) | |
+
+- `ALERT_TELEGRAM_CHAT_ID` is a numeric chat id: a person who has started
+  the bot, or a group the bot is in (a group's id starts with `-`). The
+  message goes through the relay when `TG_RELAY_URL` and
+  `COMPASS_RELAY_KEY` are set, otherwise straight to the Bot API with
+  `TELEGRAM_BOT_TOKEN`. It does not depend on `BOT_DELIVERY_ENABLED`.
+- The alert unit (`compass-alert@.service`) is installed by every deploy.
+- The probe asks `/health/ready` three times, 20 seconds apart, and
+  writes to the chat only when the answer changes (down, and up again). A
+  run that finds the app down fails, so GitHub's own notice of a failed
+  workflow reaches the repository's owner even without the secrets.
+  GitHub starts scheduled runs late under load and stops them in a
+  repository without activity for 60 days: it is a floor, not a pager.
+- The heartbeat is one GET to the URL after each run that worked. A call
+  that cannot be made is a `[backup] WARNING` line, not a failed backup.
+
+Check them after setting them, and again after any change to the bot or
+the relay:
+```bash
+# 1. The chat: this must arrive.
+bash /home/ubuntu/compass-alpha/infra/alert/compass-alert.sh "test from the server"
+# 2. What a failed backup starts: the message must name compass-backup.service.
+sudo systemctl start 'compass-alert@compass-backup.service'
+journalctl -u 'compass-alert@compass-backup.service' -n 5 --no-pager
+# 3. The probe: Actions → probe → Run workflow, with PROBE_BASE_URL set.
+```
+To see the whole chain once, make one run fail on purpose. Not on a day
+with a deploy: a failed backup unit stops deploys until the next good
+run, which the last line below is.
+```bash
+sudo mkdir -p /run/systemd/system/compass-backup.service.d
+printf '[Service]\nEnvironment=BACKUP_DIR=/proc/nowhere\n' |
+  sudo tee /run/systemd/system/compass-backup.service.d/failtest.conf
+sudo systemctl daemon-reload
+sudo systemctl start compass-backup.service   # fails; the message must arrive
+sudo rm /run/systemd/system/compass-backup.service.d/failtest.conf
+sudo systemctl daemon-reload
+sudo systemctl start compass-backup.service   # a good run again
+```
+
+### Each month: restore a real backup
+A backup nobody has restored is a hope. CI restores a made-up database
+on every change (`infra/backup/drill.sh`); this is the same check on
+the real one, from the off-site copy, on a machine that is not the
+server.
+
+1. Fetch the newest dump from the bucket (not from the server's disk:
+   the point is that the off-site copy alone is enough).
+2. On a machine with PostgreSQL 18 client tools and a local server:
+   ```bash
+   createdb -O compass compass_restore_check
+   RESTORE_DATABASE_URL='postgresql://compass:…@localhost/compass_restore_check' \
+     ENV_FILE=/dev/null bash infra/backup/restore.sh --yes <the dump>
+   ```
+   Where only a superuser can connect, add `RESTORE_OWNER=compass`.
+3. Compare with production, read-only: the newest `domain.events` row,
+   the number of orders and runs, the last daily close. They may differ
+   by what was written after the dump, and by nothing else.
+4. `dropdb compass_restore_check`, delete the downloaded dump (it holds
+   every customer's data), and add a line here.
+
+| Date | Dump (UTC) | Restored in | Checked | By |
+|---|---|---|---|---|
+| | | | | |
 
 ### Restore from a dump
 `restore.sh` restores into a NEW, empty database, never over the live
