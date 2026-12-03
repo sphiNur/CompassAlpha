@@ -2217,6 +2217,8 @@ export const zh = {
   'order.banner.recalled.title': '采购员撤回了配送 · 等再次送达',
   'order.banner.checked.title': '已验收',
   'run.history.supplier': '供应商：{name}',
+  'run.history.orderedQty': '订 {qty}',
+  'run.history.notOrdered': '没订',
   'run.history.receiptOf': '收据照片：{item}',
   'run.history.expensesHeading': '开销',
   'run.history.noStoreExpenses': '这张采购单没有该门店的开销',

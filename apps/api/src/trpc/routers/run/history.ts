@@ -12,6 +12,7 @@ import { readRunEvents } from '@compass/streams';
 import {
   expensesForReader,
   itemsForStoreReader,
+  orderedQtyBySku,
   splitsForReader,
 } from '../../../services/runReaderView';
 import { loadRunSessions, runSessionsView } from '../../../services/runSessionsView';
@@ -208,6 +209,7 @@ export const historyProcedures = {
           allowedStoreSet === null
             ? allItems
             : itemsForStoreReader(allItems, splits, perStoreDemand, hiddenSkuIds);
+        const orderedBySku = orderedQtyBySku(allItems, perStoreDemand, allowedStoreSet !== null);
 
         const rawExpenses = await activeRunExpenses(tx, run.id);
         const expenses = expensesForReader(rawExpenses, allowedStoreSet);
@@ -233,6 +235,12 @@ export const historyProcedures = {
             const money = bySku.get(item.skuId);
             return {
               ...item,
+              /**
+               * What was ordered of it, by the stores this reader sees;
+               * null when nothing was (the purchaser added it, or those
+               * stores got goods they had not asked for).
+               */
+              orderedQty: orderedBySku.get(item.skuId) ?? null,
               /** What it cost in the visible stores; null when nothing was bought. */
               amount: money?.total ?? null,
               cashAmount: money?.cash ?? null,

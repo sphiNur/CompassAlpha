@@ -2598,6 +2598,8 @@ export const en = {
     'The purchaser recalled the delivery · wait until it is delivered again',
   'order.banner.checked.title': 'Goods checked',
   'run.history.supplier': 'From {name}',
+  'run.history.orderedQty': 'ordered {qty}',
+  'run.history.notOrdered': 'not ordered',
   'run.history.receiptOf': 'Receipt photo: {item}',
   'run.history.expensesHeading': 'Expenses',
   'run.history.noStoreExpenses': 'No expenses for this store on this run',

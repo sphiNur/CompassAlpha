@@ -2499,6 +2499,8 @@ export const ru = {
   'order.banner.recalled.title': 'Закупщик отозвал доставку · дождитесь повторной доставки',
   'order.banner.checked.title': 'Товар проверен',
   'run.history.supplier': 'Поставщик: {name}',
+  'run.history.orderedQty': 'заказ {qty}',
+  'run.history.notOrdered': 'не заказывали',
   'run.history.receiptOf': 'Фото чека: {item}',
   'run.history.expensesHeading': 'Расходы',
   'run.history.noStoreExpenses': 'В этой закупке нет расходов этого магазина',

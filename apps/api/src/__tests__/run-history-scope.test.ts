@@ -716,6 +716,8 @@ describe('purchase history permission scope', () => {
       expect(new Set(detail.items.map((item) => item.skuId))).toEqual(new Set([skuA, skuC]));
       expect(detail.items.find((item) => item.skuId === skuA)).toMatchObject({
         plannedQty: '1',
+        // What Store A asked for, not the run's 2.
+        orderedQty: '1',
         purchasedQty: '1',
         unitPrice: '100.00',
         paymentMethod: 'cash',
@@ -802,6 +804,10 @@ describe('purchase history permission scope', () => {
       // item price and method), skuB 2 × 200 in cash and 2 × 10 of the taxi.
       const adminCaller = callerFor(await sessionFor(fx.superAdminMemberId, fx.superAdminUserId));
       const full = await adminCaller.run.historyDetail({ runId });
+      // A reader of every store: what the run planned for the product.
+      const fullA = full.items.find((item) => item.skuId === skuA)!;
+      expect(Number(fullA.orderedQty)).toBe(2);
+      expect(fullA.orderedQty).toBe(fullA.plannedQty);
       expect(full.money).toEqual({
         total: '780.00',
         itemsTotal: '750.00',

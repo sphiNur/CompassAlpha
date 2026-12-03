@@ -2477,6 +2477,8 @@ export const uz = {
   'order.banner.recalled.title': 'Xaridor yetkazishni qaytarib oldi · qayta yetkazilishini kuting',
   'order.banner.checked.title': 'Tovar qabul qilindi',
   'run.history.supplier': 'Yetkazib beruvchi: {name}',
+  'run.history.orderedQty': 'buyurtma {qty}',
+  'run.history.notOrdered': 'buyurtma qilinmagan',
   'run.history.receiptOf': 'Chek surati: {item}',
   'run.history.expensesHeading': 'Xarajatlar',
   'run.history.noStoreExpenses': 'Bu xaridda ushbu doʻkon uchun xarajat yoʻq',
