@@ -11,6 +11,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
+  readdirSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -53,6 +54,7 @@ import {
   sshOptions,
   staleWorkspacesScript,
   stageSeedScript,
+  swapWebBundleScript,
   toolchainProblems,
   toolchainScript,
   workerSettingsScript,
@@ -183,6 +185,131 @@ describe('rollback snapshot', () => {
 
 // Review OPS-01 (2026-11-09): a deploy that failed after extracting left a
 // tree that never ran, and the next deploy kept it as its rollback point.
+describe("the web bundle swap keeps earlier releases' hashed files", () => {
+  /** A tree with no bundle yet; `build(n)` is what `vite build` leaves in dist.next. */
+  function webTree() {
+    const home = mkdtempSync(join(tmpdir(), 'deploy-swap-'));
+    dirs.push(home);
+    const app = join(home, 'compass-alpha');
+    mkdirSync(join(app, 'apps/web'), { recursive: true });
+    const build = (n: number, extra: Record<string, string> = {}) => {
+      rmSync(join(app, 'apps/web/dist.next'), { recursive: true, force: true });
+      put(app, 'apps/web/dist.next/index.html', `html ${n}`);
+      put(app, 'apps/web/dist.next/build-id.txt', `build-${n}`);
+      put(app, `apps/web/dist.next/assets/index-R${n}.js`, `entry ${n}`);
+      put(app, `apps/web/dist.next/assets/OrderPage-R${n}.js`, `order ${n}`);
+      // A chunk whose content did not change keeps its name across builds.
+      put(app, 'apps/web/dist.next/assets/vendor-SAME.js', 'vendor');
+      for (const [rel, body] of Object.entries(extra)) put(app, `apps/web/dist.next/${rel}`, body);
+    };
+    const swap = () => bash(swapWebBundleScript(app));
+    const assets = () => readdirSync(join(app, 'apps/web/dist/assets')).sort();
+    return { app, build, swap, assets };
+  }
+
+  test('the first bundle on a server: swapped in, nothing to carry', () => {
+    const { app, build, swap, assets } = webTree();
+    build(1);
+    expect(swap().status).toBe(0);
+    expect(assets()).toEqual(['OrderPage-R1.js', 'index-R1.js', 'vendor-SAME.js']);
+    expect(read(app, 'apps/web/dist/index.html')).toBe('html 1');
+    expect(existsSync(join(app, 'apps/web/dist.next'))).toBe(false);
+    expect(existsSync(join(app, 'apps/web/dist.prev'))).toBe(false);
+  });
+
+  test('a page opened on the previous release still finds its chunks', () => {
+    const { app, build, swap, assets } = webTree();
+    build(1);
+    swap();
+    build(2);
+    expect(swap().status).toBe(0);
+    expect(assets()).toEqual([
+      'OrderPage-R1.js',
+      'OrderPage-R2.js',
+      'index-R1.js',
+      'index-R2.js',
+      'vendor-SAME.js',
+    ]);
+    expect(read(app, 'apps/web/dist/assets/OrderPage-R1.js')).toBe('order 1');
+    // The page itself is the new one, and dist.prev is the old bundle whole.
+    expect(read(app, 'apps/web/dist/index.html')).toBe('html 2');
+    expect(read(app, 'apps/web/dist/build-id.txt')).toBe('build-2');
+    expect(read(app, 'apps/web/dist.prev/index.html')).toBe('html 1');
+    expect(read(app, 'apps/web/dist.prev/assets/index-R1.js')).toBe('entry 1');
+  });
+
+  test('two earlier releases are kept, the third is dropped', () => {
+    const { build, swap, assets } = webTree();
+    for (const n of [1, 2, 3, 4]) {
+      build(n);
+      expect(swap().status).toBe(0);
+    }
+    const names = assets();
+    expect(names).toContain('index-R4.js');
+    expect(names).toContain('OrderPage-R3.js');
+    expect(names).toContain('OrderPage-R2.js');
+    expect(names.filter((n) => n.includes('-R1.'))).toEqual([]);
+    // A file every build made is there once, and stays.
+    expect(names.filter((n) => n === 'vendor-SAME.js')).toHaveLength(1);
+  });
+
+  test('a live bundle from before the lists counts as one release', () => {
+    const { app, build, swap, assets } = webTree();
+    put(app, 'apps/web/dist/index.html', 'html 0');
+    put(app, 'apps/web/dist/assets/index-R0.js', 'entry 0');
+    build(1);
+    expect(swap().status).toBe(0);
+    expect(assets()).toContain('index-R0.js');
+    build(2);
+    swap();
+    expect(assets()).toContain('index-R0.js');
+    build(3);
+    swap();
+    expect(assets().filter((n) => n.includes('-R0.'))).toEqual([]);
+  });
+
+  test('a new file is never replaced by an old one of the same name', () => {
+    const { app, build, swap } = webTree();
+    build(1, { 'assets/logo.svg': 'old logo' });
+    swap();
+    build(2, { 'assets/logo.svg': 'new logo' });
+    swap();
+    expect(read(app, 'apps/web/dist/assets/logo.svg')).toBe('new logo');
+    expect(read(app, 'apps/web/dist.prev/assets/logo.svg')).toBe('old logo');
+  });
+
+  test('a build that made no page: nothing is swapped, the live bundle stays', () => {
+    const { app, build, swap } = webTree();
+    build(1);
+    swap();
+    build(2);
+    rmSync(join(app, 'apps/web/dist.next/index.html'));
+    expect(swap().status).not.toBe(0);
+    expect(read(app, 'apps/web/dist/index.html')).toBe('html 1');
+  });
+
+  test('snapshot and restore take the kept files with the bundle', () => {
+    const { app, build, swap, assets } = webTree();
+    const prev = join(dirname(app), 'compass-alpha.prev.tar.gz');
+    build(1);
+    swap();
+    build(2);
+    swap();
+    const before = assets();
+    expect(bash(snapshotScript(app, prev)).status).toBe(0);
+    build(3);
+    swap();
+    expect(bash(restoreScript(app, prev)).status).toBe(0);
+    expect(read(app, 'apps/web/dist/index.html')).toBe('html 2');
+    expect(assets()).toEqual(before);
+    // The next deploy after a rollback carries on from the restored lists.
+    build(4);
+    expect(swap().status).toBe(0);
+    expect(assets()).toContain('OrderPage-R2.js');
+    expect(assets()).toContain('OrderPage-R1.js');
+  });
+});
+
 describe('a deploy that stopped after extracting', () => {
   test('is not kept as the rollback point: the snapshot from before it stays', () => {
     const { app, prev } = liveTree();

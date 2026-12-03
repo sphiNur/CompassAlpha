@@ -248,6 +248,60 @@ export function snapshotScript(appDir = APP_DIR, prevTarball = PREV_TARBALL): st
   ].join('\n');
 }
 
+/**
+ * How many earlier releases' hashed files (`dist/assets`) a new web bundle
+ * keeps beside its own.
+ */
+export const KEPT_WEB_RELEASES = 2;
+
+/** Inside the bundle: the asset names of this build and of the kept ones. */
+const KEPT_ASSETS_DIR = '.kept-assets';
+
+/**
+ * Shell script: swap the built bundle in (`dist` → `dist.prev`, `dist.next`
+ * → `dist`), after giving it the hashed files of the last
+ * KEPT_WEB_RELEASES releases.
+ *
+ * The swap used to replace `dist/assets` wholesale. A page opened before
+ * the deploy then asked for a chunk by its old name the first time it
+ * showed a page it had not loaded yet, got a 404, and reloaded itself:
+ * what was being typed was gone. Every name carries its content's hash, so
+ * old and new files sit side by side without a clash, and an open page
+ * goes on working until it is closed.
+ *
+ * `${KEPT_ASSETS_DIR}/own` lists what this build made, `/1` what the release it
+ * replaces made, `/2` the one before. A file no list names is not carried
+ * over, so the folder holds three releases and no more. A live bundle from
+ * before these lists counts its whole `assets` folder as its own.
+ */
+export function swapWebBundleScript(appDir = APP_DIR, kept = KEPT_WEB_RELEASES): string {
+  const lists = `dist.next/${KEPT_ASSETS_DIR}`;
+  const live = `dist/${KEPT_ASSETS_DIR}`;
+  return [
+    'set -e',
+    `cd "${appDir}/apps/web"`,
+    'test -f dist.next/index.html',
+    `rm -rf ${lists}`,
+    `mkdir -p ${lists} dist.next/assets`,
+    `ls -1A dist.next/assets > ${lists}/own`,
+    'if [ -d dist/assets ]; then',
+    `  if [ -f ${live}/own ]; then cp ${live}/own ${lists}/1; else ls -1A dist/assets > ${lists}/1; fi`,
+    ...Array.from({ length: Math.max(0, kept - 1) }, (_, i) => i + 1).map(
+      (n) => `  if [ -f ${live}/${n} ]; then cp ${live}/${n} ${lists}/${n + 1}; fi`,
+    ),
+    `  cat ${Array.from({ length: kept }, (_, i) => `${lists}/${i + 1}`).join(' ')} 2>/dev/null | LC_ALL=C sort -u | while IFS= read -r name; do`,
+    '    if [ -f "dist/assets/$name" ] && [ ! -e "dist.next/assets/$name" ]; then',
+    // A hard link where the file system allows it: no second copy on disk.
+    '      ln "dist/assets/$name" "dist.next/assets/$name" 2>/dev/null || cp -p "dist/assets/$name" "dist.next/assets/$name"',
+    '    fi',
+    '  done',
+    'fi',
+    'rm -rf dist.prev',
+    'if [ -d dist ]; then mv dist dist.prev; fi',
+    'mv dist.next dist',
+  ].join('\n');
+}
+
 /** Shell script: print the build id inside the snapshot, or fail if there is none. */
 export function describeSnapshotScript(prevTarball = PREV_TARBALL): string {
   return [
