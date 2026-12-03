@@ -101,7 +101,9 @@ place; then it removes the files the previous release shipped and this
 one does not, see below), runs `pnpm install --frozen-lockfile`, builds the
 web bundle into `apps/web/dist.next`, runs
 `pnpm --filter @compass/db migrate`, refreshes the systemd units, renames
-the bundle into place (`dist` → `dist.prev`, `dist.next` → `dist`), and
+the bundle into place (`dist` → `dist.prev`, `dist.next` → `dist`; the
+new `dist/assets` also keeps the hashed files of the last two releases,
+so a page opened before the deploy still finds its chunks), and
 only then restarts `compass-api` and `compass-worker` (2026-10-21, CA-37:
 the build used to run after the restart, leaving the new api serving a
 missing/half-written `dist`). A failed web build aborts the deploy before

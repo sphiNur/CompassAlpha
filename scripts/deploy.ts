@@ -55,7 +55,9 @@
  *      so it runs before the migrations)
  *   3.7 when a migration is pending, a backup (compass-backup.service),
  *      then the migrations
- *   4b. swap the new bundle into place (dist → dist.prev, dist.next →
+ *   4b. give the new bundle the hashed files of the last two releases, so
+ *      a page opened before the deploy still finds its chunks, and
+ *      swap the new bundle into place (dist → dist.prev, dist.next →
  *      dist). The api reads web/dist/build-id.txt for /health/version so
  *      running clients see a version mismatch and prompt reload.
  *   4c. systemctl restart compass-api compass-worker, then wait for
@@ -133,6 +135,7 @@ import {
   staleWorkspacesScript,
   sshOptions,
   stageSeedScript,
+  swapWebBundleScript,
   stageTarScript,
   toolchainProblems,
   toolchainScript,
@@ -1129,16 +1132,9 @@ if (!DRY) {
   if (!ROLLBACK) {
     step('4b. swap the new web bundle into place (dist → dist.prev, dist.next → dist)');
     try {
-      ssh(
-        [
-          'set -e',
-          `cd ${APP_DIR}/apps/web`,
-          'test -f dist.next/index.html',
-          'rm -rf dist.prev',
-          'if [ -d dist ]; then mv dist dist.prev; fi',
-          'mv dist.next dist',
-        ].join(' && '),
-      );
+      // With the hashed files of the last releases, so a page opened
+      // before this deploy still finds its chunks (swapWebBundleScript).
+      ssh(swapWebBundleScript());
     } catch (err) {
       abortAfterExtract('swapping in the web bundle FAILED', err);
     }
@@ -1209,7 +1205,10 @@ if (!DRY) {
   }
 
   step('verify deployed assets');
-  const newHash = ssh(`ls ${APP_DIR}/apps/web/dist/assets/index-*.js | head -1`).trim();
+  // The entry index.html names: the folder also holds earlier releases'.
+  const newHash = ssh(
+    `grep -o 'assets/index-[^"]*\\.js' ${APP_DIR}/apps/web/dist/index.html | head -1`,
+  ).trim();
   console.log(`  bundle: ${newHash}`);
   try {
     const buildId = ssh(`cat ${APP_DIR}/apps/web/dist/build-id.txt`).trim();
