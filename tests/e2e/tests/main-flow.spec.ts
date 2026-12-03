@@ -35,6 +35,8 @@ test.afterAll(async () => {
 const tab = (name: string): Locator => page.getByTestId(`nav-${name}`);
 const mainButton = (): Locator => page.getByTestId('page-main-button');
 const main = (): Locator => page.getByRole('main');
+// The page's first line: the store it works in, and the day.
+const storeLine = (): Locator => main().locator('[data-testid="page-store-line"]:visible').first();
 // The innermost matching list item: an approval card is itself an item of
 // the order list (A11Y-14), with the product rows nested inside it.
 // Rows of the review card's 原提交订单 list (a read-only copy of the
@@ -128,6 +130,8 @@ test('the app keeps clear of the phone bars Telegram reports', async () => {
 
 test('place an order', async () => {
   await openTab(page, 'order');
+  // The page says which store the order is for.
+  await expect(storeLine()).toContainText('Central Kitchen');
   // Weighed goods step by half a kilo per tap.
 
   const add = async (sku: string, taps: number, expected: string) => {
@@ -196,6 +200,7 @@ test('place an order', async () => {
 
 test('approve it', async () => {
   await openTab(page, 'approve');
+  await expect(storeLine()).toContainText('Central Kitchen');
   await expect(main().getByRole('heading', { name: 'E2E Admin' })).toBeVisible();
   // V1: no claim step; Approve and Reject are on the card at once.
   await expect(main().getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
@@ -316,6 +321,7 @@ test('deliver to the store', async () => {
 
 test('receive the delivery at the store', async () => {
   await openTab(page, 'confirm');
+  await expect(storeLine()).toContainText('Central Kitchen');
   await expect(main()).toContainText(/Checked\s*0\/2/);
   await evidence('receiving-unchecked');
   // UX-01: with nothing checked, the main button marks every line OK (the
@@ -371,6 +377,7 @@ test('finish the run and find it in history', async () => {
 
 test('close the day', async () => {
   await openTab(page, 'settlement');
+  await expect(storeLine()).toContainText('Central Kitchen');
   await evidence('daily-close-empty');
   await page.getByRole('textbox', { name: 'Invoiced cash revenue' }).fill('500000');
   await page.getByRole('textbox', { name: 'Online / transfer revenue' }).fill('250000');

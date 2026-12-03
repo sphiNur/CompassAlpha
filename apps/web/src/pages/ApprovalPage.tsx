@@ -39,6 +39,7 @@ import { useErrToast } from '../hooks/useErrToast';
 import { useStableCallbacks } from '../hooks/useStableCallbacks';
 import { hasStorePermission } from '../lib/storePermission';
 import { useStoreContext } from '../hooks/useStoreContext';
+import { PageStoreLine } from '../components/PageStoreLine';
 import { adjustingSessionIds } from './approval/adjustInFlight';
 import { conflictKind } from '../lib/conflict';
 import { ApprovalCard, type ApprovalCardBusy, type ApprovalTab } from './approval/ApprovalCard';
@@ -459,6 +460,10 @@ export function ApprovalPage() {
       <h2 className="sr-only" tabIndex={-1} data-approval-heading="">
         {i18n.t(TAB_LABEL_KEYS[tab])}
       </h2>
+      {/* Whose orders these are. Each card carries its own date. */}
+      <div className="flex px-4 pt-2">
+        <PageStoreLine />
+      </div>
 
       {!showsList ? (
         // Manager dragged of all stores mid-shift, or never assigned.

@@ -1878,7 +1878,6 @@ export const en = {
   // ── 12. Confirm page (delivery acceptance) ──────────────────────
   'confirm.empty.noItems': 'No items for this store',
   'confirm.empty.nothingToConfirm': 'Nothing to receive',
-  'confirm.runOnDate': 'Run {date}',
   'confirm.confirmStore': 'Confirm receipt',
   // 2026-07-30 (flow review): receiving used to open with every line
   // pre-ticked "ok" and the confirm button already live. These three carry

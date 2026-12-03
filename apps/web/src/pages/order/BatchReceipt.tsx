@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { PageStoreLine } from '../../components/PageStoreLine';
 import { Button, SectionLabel, StickyPageBar } from '@compass/ui';
 import { useI18n, useProductName } from '../../hooks/useI18n';
 import { useCurrency } from '../../hooks/useCurrency';
@@ -38,7 +39,7 @@ export function BatchReceipt({
   batches,
   storeId,
   myMemberId,
-  dateLabel,
+  orderDate,
   skus,
   categories,
   onSelectBatch,
@@ -55,7 +56,8 @@ export function BatchReceipt({
   >;
   storeId: string;
   myMemberId: string;
-  dateLabel: string;
+  /** The day the order is for. */
+  orderDate: string;
   skus: Parameters<typeof ReceiptList>[0]['skus'];
   categories: Parameters<typeof ReceiptList>[0]['categories'];
   onSelectBatch: (id: string) => void;
@@ -79,18 +81,22 @@ export function BatchReceipt({
       {/* min-h-12 py-1 (RE-VIS-3 / R2-VIS-2, 2026-10-31): the strip is
           taller than the back button's 44px tap area plus its 1px border.
           In the default 30px strip the area stuck out of the top edge,
-          under the header. Store moved to Shell's top strip (2026-07-30) —
-          the date is the only page-specific thing this strip carries. */}
-      <StickyPageBar className={onBack ? 'min-h-12 py-1' : undefined}>
+          under the header. The store went to Shell's top strip on
+          2026-07-30 and off the screen with it on 2026-11-15; it is back
+          here, before the day, as on the order being filled in. */}
+      <StickyPageBar direction="col" className={onBack ? 'py-1' : undefined}>
+        <PageStoreLine date={orderDate} />
         {onBack ? (
           // Review ORD-22 (2026-11): the kit's Button, not a hand-made link (UI-16).
-          <Button size="sm" variant="ghost" className="-ml-3 font-semibold" onClick={onBack}>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="-ml-3 self-start font-semibold"
+            onClick={onBack}
+          >
             <span aria-hidden>‹</span> {i18n.t('order.batches.backToCurrent')}
           </Button>
         ) : null}
-        <span className="ml-auto shrink-0 text-old-label tabular-nums text-[var(--c-fg-muted)]">
-          {dateLabel}
-        </span>
       </StickyPageBar>
       {staleWarning}
 

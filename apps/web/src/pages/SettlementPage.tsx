@@ -27,6 +27,7 @@ import {
 } from '@compass/ui';
 import { BACKDATE_LIMIT_DAYS } from '@compass/contracts/limits';
 import { NoStoreYet, useNoStoreYet } from '../components/NoStoreYet';
+import { PageStoreLine } from '../components/PageStoreLine';
 import { usePageMainButton } from '../hooks/usePageMainButton';
 import { useI18n } from '../hooks/useI18n';
 import { zoneName } from '../lib/dateFormat';
@@ -52,7 +53,13 @@ import { useCloseComparison } from './settlement/useCloseComparison';
  * keeps the heading for screen readers.
  */
 function PageFrame({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-3 px-4 pb-4 pt-3">{children}</div>;
+  return (
+    <div className="flex flex-col gap-3 px-4 pb-4 pt-3">
+      {/* Which store's day this is. The day itself is the date field. */}
+      <PageStoreLine />
+      {children}
+    </div>
+  );
 }
 
 export function SettlementPage() {
@@ -290,6 +297,7 @@ export function SettlementPage() {
   return (
     <div className="flex flex-col gap-3 pb-4">
       <div className="flex flex-col gap-3 px-4 pt-3">
+        <PageStoreLine />
         {/* 2026-11-05: the business date sits in a card like every other
             group on this page; outside one, its label started 16 px left
             of the section labels and card fields below. */}

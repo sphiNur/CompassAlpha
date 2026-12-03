@@ -33,6 +33,8 @@ import {
 } from '../hooks/useI18n';
 import { useCurrency } from '../hooks/useCurrency';
 import { StoreContextEmpty } from '../components/NoStoreYet';
+import { PageStoreLine } from '../components/PageStoreLine';
+import { frozenOrderDate } from './order/orderDate';
 import { useStoreContext } from '../hooks/useStoreContext';
 import { sentBatchCount } from './order/batchCount';
 import { orderableSkus } from './order/catalogGroups';
@@ -338,6 +340,8 @@ export function OrderPage() {
   // the BROWSER's locale, so the review sheet's subtitle read
   // "Thursday, July 30" above a Chinese item list.
   const dateLabel = dateFmt.weekdayLong(new Date());
+  /** The day this order is for: the store line of the page and of a receipt. */
+  const orderDate = frozenOrderDate(sessionQuery.data, orgTimeZone);
 
   /** Open a batch from the day's list (the default one closes the view). */
   const selectBatch = (id: string) => {
@@ -348,7 +352,7 @@ export function OrderPage() {
     batches: batchesQuery.data ?? [],
     storeId: currentStoreId,
     myMemberId: session.member.memberId,
-    dateLabel,
+    orderDate,
     skus: allSkus,
     categories: categoriesQuery.data ?? [],
     onSelectBatch: selectBatch,
@@ -387,6 +391,11 @@ export function OrderPage() {
           The sticky strip now carries only the SearchInput + category
           ChipBar — the actual filters the user interacts with. */}
       <StickyPageBar direction="col">
+        {/* The store and the day this order is for. The label left this
+            page on 2026-07-30 for the top strip, and the screen on
+            2026-11-15 with that strip (history below); since then nothing
+            said which store an order was for. */}
+        <PageStoreLine date={orderDate} />
         {canLeaveNewBatch ? (
           <Button
             size="sm"

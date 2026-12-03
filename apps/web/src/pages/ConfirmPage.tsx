@@ -36,6 +36,7 @@ import { PendingSyncNotice } from '../components/PendingSyncNotice';
 import { pendingChangeCount } from '../lib/pendingChanges';
 import { overlayPendingWrites, pendingStoreIds, withData } from './runs/lib/pendingOverlay';
 import { StoreContextEmpty } from '../components/NoStoreYet';
+import { PageStoreLine } from '../components/PageStoreLine';
 import { useStoreContext } from '../hooks/useStoreContext';
 import {
   countVerdicts,
@@ -434,16 +435,13 @@ export function ConfirmPage() {
        strip now only carries the run-date subtitle when there's an
        active run; without one, no chrome row. */
     <div className="flex flex-col gap-3 pb-4">
-      {activeRun ? (
-        <StickyPageBar className="min-h-7">
-          {/* 2026-07-30: the receiver is signing for goods at a specific
-              store — which the page never named. Now named once, in
-              Shell's top strip, on every page including this one. */}
-          <span className="ml-auto truncate text-old-label tabular-nums text-[var(--c-fg-muted)]">
-            {i18n.t('confirm.runOnDate', { date: dates.calendarDay(activeRun.runDate) })}
-          </span>
-        </StickyPageBar>
-      ) : null}
+      {/* 2026-07-30: the receiver is signing for goods at a specific
+          store, which the page never named. It was named in Shell's top
+          strip until that strip went (2026-11-15); now here, with the day
+          of the run being received. */}
+      <StickyPageBar className="min-h-7">
+        <PageStoreLine date={activeRun?.runDate} />
+      </StickyPageBar>
       <PendingSyncNotice count={pendingChangeCount(offline.pendingEntries)} />
       <div className="flex flex-col gap-3 px-4">
         {runsView.kind === 'error' || (runsView.kind === 'ready' && runsView.stale) ? (
