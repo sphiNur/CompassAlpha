@@ -1002,6 +1002,10 @@ export const uz = {
   'admin.errors.bindingNotFound': 'Bu rol allaqachon olib tashlangan. Sahifani yangilang.',
   'admin.errors.slugTaken': 'Bu qisqa kod allaqachon band.',
   'admin.errors.codeTaken': 'Bu kod allaqachon band.',
+  'admin.errors.categoryRequired': 'Kategoriyani tanlang.',
+  'admin.errors.unitInUse':
+    'Birlikni endi oʻzgartirib boʻlmaydi: buyurtma, xarid, retsept yoki ombor bu mahsulotni shu birlikda hisoblagan. Boshqa birlik uchun yangi mahsulot qoʻshing.',
+  'admin.skus.noCategory': 'Kategoriyasiz ({n})',
   'admin.errors.invalidExpiresAt': 'Amal qilish muddati kelajakdagi toʻgʻri sana boʻlishi kerak.',
   'admin.errors.cannotLeaveZeroStores': 'Aʼzo kamida bitta doʻkonga biriktirilgan boʻlishi shart.',
   'admin.errors.cannotRemoveLastAdmin':

@@ -1002,6 +1002,10 @@ export const ru = {
   'admin.errors.bindingNotFound': 'Эта роль уже снята. Обновите страницу.',
   'admin.errors.slugTaken': 'Этот символьный код уже используется.',
   'admin.errors.codeTaken': 'Этот код уже используется.',
+  'admin.errors.categoryRequired': 'Выберите категорию.',
+  'admin.errors.unitInUse':
+    'Единицу уже нельзя изменить: заказы, закупки, рецепты или склад считают этот товар в ней. Для другой единицы добавьте новый товар.',
+  'admin.skus.noCategory': 'Без категории ({n})',
   'admin.errors.invalidExpiresAt': 'Срок действия должен быть корректной датой в будущем.',
   'admin.errors.cannotLeaveZeroStores': 'У участника должен оставаться хотя бы один магазин.',
   'admin.errors.cannotRemoveLastAdmin':

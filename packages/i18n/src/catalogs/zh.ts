@@ -904,6 +904,10 @@ export const zh = {
   'admin.errors.bindingNotFound': '这个角色已经被撤销了。刷新看看。',
   'admin.errors.slugTaken': '该标识已被使用。',
   'admin.errors.codeTaken': '该编号已被使用。',
+  'admin.errors.categoryRequired': '请选择分类。',
+  'admin.errors.unitInUse':
+    '单位不能再改：已有订单、采购、配方或库存按这个单位记了数量。要用别的单位，请新建一个商品。',
+  'admin.skus.noCategory': '没有分类（{n}）',
   'admin.errors.invalidExpiresAt': '到期时间必须是将来的有效日期时间。',
   'admin.errors.cannotLeaveZeroStores': '成员至少要分配到一家门店。',
   'admin.errors.cannotRemoveLastAdmin': '不能移除工作区里最后一位管理员。先让另一位成员当管理员。',
