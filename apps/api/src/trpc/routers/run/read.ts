@@ -22,6 +22,7 @@ import { authedProcedure } from '../../trpc';
 import {
   canSeePrices,
   priceStoreIds,
+  pricesVisibleFor,
   redactMoneyFor,
   withoutPrices,
 } from '../../../services/priceRedaction';
@@ -46,6 +47,7 @@ import {
   type RunStoreTotal,
 } from '../../../services/runRead';
 import { splitsInheritingItemPayment } from '../../../services/scopedRunRevision';
+import { loadSkuUsualPayment, usualPaymentByStoreSku } from '../../../services/priceStats';
 import { loadRun } from './command';
 import { runInvolvedStoreIds, resolveRunReadStoreScope, finishBlockedReasonFor } from './scope';
 
@@ -265,6 +267,21 @@ export const readProcedures = {
                 ]),
               ],
         );
+        // A planned run shows what it should cost in cash and by transfer
+        // before anyone leaves (as run.previewCreatable does for a plan
+        // not yet made): how each of its lines was last paid. Later states
+        // show what was paid, and skip the scan.
+        const usualPaymentOfLines =
+          run.status === 'planned'
+            ? usualPaymentByStoreSku(
+                await loadSkuUsualPayment(
+                  tx,
+                  ctx.session!.orgId,
+                  items.map((it) => it.skuId),
+                ),
+                perStoreDemand,
+              )
+            : {};
         // C.2 (M3.38, 2026-05-19): resolve display names for the
         // claim banner. Same shape as the order side's
         // claimedByDisplayName / previousClaimerDisplayName. Loaded in
@@ -416,6 +433,7 @@ export const readProcedures = {
           // so the row's 现金 / 转账 switch works for a store-scoped buyer.
           splits: allowedStoreSet ? splitsInheritingItemPayment(items, splits) : splits,
           perStoreDemand,
+          usualPaymentByStoreSku: usualPaymentOfLines,
           lastPriceBySku,
           lastPriceObservedAtBySku,
           sessionNotesByStore,
@@ -444,7 +462,13 @@ export const readProcedures = {
           ...expenses.flatMap((expense) => expense.storeSplits.map((split) => split.storeId)),
         ]);
         const priceStores = await priceStoreIds(tx, ctx.session!);
-        return redactMoneyFor(priceStores, shownStoreIds, payload);
+        return {
+          ...redactMoneyFor(priceStores, shownStoreIds, payload),
+          // Says that the nulls and empty price maps above mean "not
+          // shown to you", so a screen does not present them as "no price
+          // known" or as a sum of zero.
+          pricesWithheld: !pricesVisibleFor(priceStores, shownStoreIds),
+        };
       });
     }),
 

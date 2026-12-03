@@ -116,7 +116,47 @@ describe('computePreviewStats', () => {
       known: 0,
       noSupplier: 0,
       knownTotal: 0,
+      cash: 0,
+      transfer: 0,
     });
+  });
+
+  it('splits the sum by how each product was last paid', () => {
+    const byStore = [
+      store('a', [
+        line({ id: '1', skuId: 'sku-tomato', total: 100, paidBy: 'cash' }),
+        line({ id: '2', skuId: 'sku-oil', total: 400, paidBy: 'transfer' }),
+      ]),
+      // The same product paid differently for another store: each row
+      // goes by its own store.
+      store('b', [line({ id: '3', skuId: 'sku-oil', total: 250, paidBy: 'cash' })]),
+    ];
+    const s = computePreviewStats(byStore, allAssigned);
+    expect(s.cash).toBe(350);
+    expect(s.transfer).toBe(400);
+    expect(s.knownTotal).toBe(750);
+  });
+
+  it('counts a product nobody has bought yet as cash', () => {
+    const byStore = [store('a', [line({ id: '1', skuId: 'sku-new', total: 90 })])];
+    const s = computePreviewStats(byStore, allAssigned);
+    expect(s.cash).toBe(90);
+    expect(s.transfer).toBe(0);
+  });
+
+  it('leaves a line without a price out of both, whatever its payment', () => {
+    const byStore = [
+      store('a', [
+        line({ id: '1', skuId: 'sku-oil', total: null, paidBy: 'transfer' }),
+        line({ id: '2', skuId: null, kind: 'extra', name: 'Ice', total: null }),
+        line({ id: '3', skuId: 'sku-tomato', total: 0.1, paidBy: 'cash' }),
+        line({ id: '4', skuId: 'sku-onion', total: 0.2, paidBy: 'cash' }),
+      ]),
+    ];
+    const s = computePreviewStats(byStore, allAssigned);
+    expect(s.cash).toBe(0.3);
+    expect(s.transfer).toBe(0);
+    expect(s.total - s.known).toBe(2);
   });
 
   it('handles a store group with no items', () => {

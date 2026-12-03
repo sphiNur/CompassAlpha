@@ -1452,6 +1452,10 @@ export function RunPage() {
               // always null in production). The no-run-yet mount got this
               // straight from run.preview; only this adapter dropped it.
               lastPurchasePriceBySku: runDetailQuery.data.lastPriceBySku ?? {},
+              // The cash / transfer estimate of the plan, as before the
+              // run was made; null says the amounts are withheld.
+              usualPaymentByStoreSku: runDetailQuery.data.usualPaymentByStoreSku,
+              estimate: runDetailQuery.data.pricesWithheld ? null : undefined,
               sessionNotesByStore: runDetailQuery.data.sessionNotesByStore,
               sessionExtrasByStore: runDetailQuery.data.sessionExtrasByStore,
             }}

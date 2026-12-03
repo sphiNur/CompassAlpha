@@ -1463,7 +1463,10 @@ export const en = {
   'run.view.perCategory': 'Per category',
   'run.view.uncategorized': 'Uncategorized',
   'run.preview.estimateTitle': 'Estimate',
-  'run.preview.coverage': 'Priced {known}/{total} · at least {money}',
+  'run.preview.cashAbout': 'Cash about {money}',
+  'run.preview.transferAbout': 'Transfer about {money}',
+  'run.preview.estimateBasis':
+    'An estimate: each product at its last price, paid the way it was last paid. Transport and market fees are not included.',
   'run.preview.noSupplierCount': 'No stall: {n}',
   'run.preview.filterMatch': '{n} of {total} shown',
   // The text a purchaser pastes into a chat (runs/lib/shareText.ts); its

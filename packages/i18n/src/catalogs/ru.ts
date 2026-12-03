@@ -1393,7 +1393,10 @@ export const ru = {
   'run.view.perCategory': 'По категориям',
   'run.view.uncategorized': 'Без категории',
   'run.preview.estimateTitle': 'Оценка',
-  'run.preview.coverage': 'С ценой {known}/{total} · не менее {money}',
+  'run.preview.cashAbout': 'Наличными около {money}',
+  'run.preview.transferAbout': 'Переводом около {money}',
+  'run.preview.estimateBasis':
+    'Оценка: каждый товар по последней цене и с тем способом оплаты, что был в прошлый раз. Транспорт и рыночные сборы не включены.',
   'run.preview.noSupplierCount': 'Без прилавка: {n}',
   'run.preview.filterMatch': 'Показано {n} из {total}',
   'run.share.line': '{name}: {qty}',

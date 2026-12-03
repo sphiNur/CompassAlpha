@@ -1254,6 +1254,12 @@ export function PreviewSummaryCard({
       estimatedUnitPrice?: string | null;
     } | null>;
     lastPurchasePriceBySku?: Record<string, string>;
+    /** `${storeId}:${skuId}` → how the product was last paid. */
+    usualPaymentByStoreSku?: Record<string, 'cash' | 'transfer'>;
+    /** Null when the server withholds amounts (no prices.view in every
+     *  store of the plan). The numbers shown are computed from the lines
+     *  here, so that they follow the orders selected. */
+    estimate?: { cash: string; transfer: string } | null;
     /** M1.8: per-store concatenated session notes ("其他物品", legacy). */
     sessionNotesByStore?: Record<string, string>;
     /** M3.16-C: per-store structured extras. */
@@ -1416,6 +1422,7 @@ export function PreviewSummaryCard({
         unit: currentUnitLabel(sku?.unit, row.qty),
         unitPrice,
         total: previewLineTotal(row.qty, unitPrice),
+        paidBy: preview.usualPaymentByStoreSku?.[`${row.storeId}:${row.skuId}`] ?? 'cash',
         supplierId: supplier?.id ?? null,
         supplierName: supplier?.name ?? null,
       });
@@ -1482,6 +1489,7 @@ export function PreviewSummaryCard({
     preview.sessionExtrasByStore,
     preview.sessionNotesByStore,
     preview.supplierBySku,
+    preview.usualPaymentByStoreSku,
     productName,
     productNameParts,
     skuById,
@@ -1592,6 +1600,12 @@ export function PreviewSummaryCard({
       computePreviewStats(byStore, (skuId) => Boolean(preview.supplierBySku[skuId])),
     [byStore, preview.supplierBySku],
   );
+
+  // The server withholds amounts from a planner without prices.view (the
+  // estimate is null); every line then has no price, which is not the
+  // same as "nobody knows the price". Say nothing about money.
+  const pricesShown = preview.estimate !== null;
+  const unpricedCount = pricesShown ? previewStats.total - previewStats.known : 0;
 
   // RUNWEB1-22: label and amount through the catalog (「合计：…」).
   const groupMoneyMeta = (total: number, unknownCount: number): string => {
@@ -1941,20 +1955,38 @@ export function PreviewSummaryCard({
             <SectionLabel padded={false}>
               {i18n.t('run.preview.estimateTitle')}
             </SectionLabel>
-            {/* Coverage, NOT a spend estimate. Both the server and the
-                client drop unpriced lines from the sum entirely, and run
-                expenses (transport, porters, market fees) do not exist
-                until the run is finished — so this number is
-                systematically low. It says "at least", never "≈", and
-                must never read as "cash to bring". */}
-            <span className="text-old-label text-[var(--c-fg-muted)]">
-              {i18n.t('run.preview.coverage', {
-                known: previewStats.known,
-                total: previewStats.total,
-                money: formatMoney(previewStats.knownTotal, currency),
-              })}
-            </span>
           </div>
+          {/* What to bring (2026-12). This line used to say "at least"
+              and was not to be read as "cash to bring"; the purchaser
+              leaves with cash in hand, so it now answers that, as an
+              estimate: each product at its last price, paid the way it
+              was last paid. What it leaves out is beside it (the count
+              of items without a price) and under it (the run's own
+              expenses). */}
+          {pricesShown ? (
+            <>
+              <p
+                data-testid="preview-estimate"
+                className="mb-1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-old-body"
+              >
+                <span className="font-semibold tabular-nums text-[var(--c-fg)]">
+                  {i18n.t('run.preview.cashAbout', {
+                    money: formatMoney(previewStats.cash, currency),
+                  })}
+                </span>
+                {previewStats.transfer > 0 ? (
+                  <span className="tabular-nums text-[var(--c-fg)]">
+                    {i18n.t('run.preview.transferAbout', {
+                      money: formatMoney(previewStats.transfer, currency),
+                    })}
+                  </span>
+                ) : null}
+              </p>
+              <p className="mb-1.5 text-old-label text-[var(--c-fg-muted)]">
+                {i18n.t('run.preview.estimateBasis')}
+              </p>
+            </>
+          ) : null}
 
           {/* Exceptions. "No stall" is tappable because there IS a fix
               path — the by-stall view buckets them under "unassigned",
@@ -1962,7 +1994,7 @@ export function PreviewSummaryCard({
               could find that before. "No reference price" is a plain
               count: there is no view that isolates those yet, and a chip
               that goes nowhere is worse than a number. */}
-          {previewStats.noSupplier > 0 || previewStats.total > previewStats.known ? (
+          {previewStats.noSupplier > 0 || unpricedCount > 0 ? (
             <div className="mb-1.5 flex flex-wrap gap-x-1.5 gap-y-3">
               {previewStats.noSupplier > 0 ? (
                 <button
@@ -1976,16 +2008,17 @@ export function PreviewSummaryCard({
                   {i18n.t('run.preview.noSupplierCount', { n: previewStats.noSupplier })}
                 </button>
               ) : null}
-              {previewStats.total > previewStats.known ? (
+              {unpricedCount > 0 ? (
                 <span className="flex min-h-9 items-center rounded-[var(--r-pill)] bg-[var(--c-surface-2)] px-2.5 text-old-label text-[var(--c-warning-fg)]">
                   {i18n.t('run.preview.unknownPrices', {
-                    n: previewStats.total - previewStats.known,
+                    n: unpricedCount,
                   })}
                 </span>
               ) : null}
             </div>
           ) : null}
 
+          {pricesShown ? (
           <div className="flex flex-col gap-1">
             {byStore.map((g) => (
               // At 320 px the price warning left the store name five
@@ -2007,6 +2040,7 @@ export function PreviewSummaryCard({
               </div>
             ))}
           </div>
+          ) : null}
         </div>
       ) : null}
 

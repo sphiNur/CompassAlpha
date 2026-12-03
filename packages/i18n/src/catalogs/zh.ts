@@ -1232,7 +1232,10 @@ export const zh = {
   'run.view.perCategory': '按分类',
   'run.view.uncategorized': '未分类',
   'run.preview.estimateTitle': '预估',
-  'run.preview.coverage': '已知价格 {known}/{total} 项 · 至少 {money}',
+  'run.preview.cashAbout': '现金约 {money}',
+  'run.preview.transferAbout': '转账约 {money}',
+  'run.preview.estimateBasis':
+    '估算：每样商品按上次的进价和上次的付款方式计算，不含运费和市场杂费。',
   'run.preview.noSupplierCount': '{n} 项未定摊位',
   'run.preview.filterMatch': '匹配 {n} / 共 {total} 项',
   'run.share.line': '{name}：{qty}',
