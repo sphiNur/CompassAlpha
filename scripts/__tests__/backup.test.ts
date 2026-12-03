@@ -55,6 +55,8 @@ function setup(opts: {
   aws?: 'ok' | 'fail' | 'missing';
   dump?: 'ok' | 'fail';
   backupUrl?: string;
+  /** BACKUP_HEARTBEAT_URL is set, and curl answers or fails. */
+  heartbeat?: 'ok' | 'fail';
 }) {
   const home = mkdtempSync(join(tmpdir(), 'backup-'));
   dirs.push(home);
@@ -64,6 +66,7 @@ function setup(opts: {
     'DATABASE_URL=postgres://app@localhost/compass',
     `BACKUP_DATABASE_URL=${opts.backupUrl ?? 'postgres://backup@localhost/compass'}`,
     ...(opts.s3 ? ['BACKUP_S3_BUCKET=bucket'] : []),
+    ...(opts.heartbeat ? ['BACKUP_HEARTBEAT_URL=https://beat.example/ping/secret-id'] : []),
   ];
   writeFileSync(join(home, '.env'), env.join('\n') + '\n');
   stub(
@@ -78,6 +81,13 @@ function setup(opts: {
   stub(bin, 'pg_restore', 'exit 0');
   if (opts.aws === 'ok') stub(bin, 'aws', 'exit 0');
   if (opts.aws === 'fail') stub(bin, 'aws', 'echo "upload failed: AccessDenied" >&2; exit 1');
+  // Records a call: its arguments, and its standard input (the URL).
+  stub(
+    bin,
+    'curl',
+    `printf '%s\\n' "$@" > "${home}/curl.argv"; cat > "${home}/curl.stdin"; ` +
+      (opts.heartbeat === 'fail' ? 'echo "curl: (28) timed out" >&2; exit 28' : 'exit 0'),
+  );
   const r = spawnSync('bash', [SCRIPT], {
     encoding: 'utf8',
     env: {
@@ -129,6 +139,46 @@ describe('compass-backup.sh', () => {
     expect(r.status).not.toBe(0);
     expect(r.stderr).toContain("'aws' CLI is not installed");
     expect(dumps).toHaveLength(1);
+  }, 15_000);
+
+  test('without off-site storage every run says the dump is only on this disk', () => {
+    const { r } = setup({});
+    expect(r.stdout).toContain('[backup] no off-site copy: BACKUP_S3_BUCKET is not set');
+    expect(setup({ s3: true, aws: 'ok' }).r.stdout).not.toContain('no off-site copy');
+  }, 15_000);
+
+  test('a good run calls the heartbeat, its URL on standard input and not argv', () => {
+    const { r, home } = setup({ heartbeat: 'ok' });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('[backup] heartbeat sent');
+    expect(readFileSync(join(home, 'curl.stdin'), 'utf8')).toContain(
+      'url = "https://beat.example/ping/secret-id"',
+    );
+    expect(readFileSync(join(home, 'curl.argv'), 'utf8')).not.toContain('secret-id');
+  }, 15_000);
+
+  test('no heartbeat without the setting', () => {
+    const { r, home } = setup({});
+    expect(r.status).toBe(0);
+    expect(r.stdout).not.toContain('heartbeat');
+    expect(existsSync(join(home, 'curl.argv'))).toBe(false);
+  }, 15_000);
+
+  test('a heartbeat that cannot be sent is a warning: the backup is done', () => {
+    const { r, dumps } = setup({ heartbeat: 'fail' });
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain('[backup] WARNING: heartbeat not sent');
+    expect(r.stdout).toContain('[backup] done');
+    expect(dumps).toHaveLength(1);
+  }, 15_000);
+
+  test('no heartbeat after a failed dump or a failed upload', () => {
+    const dump = setup({ dump: 'fail', heartbeat: 'ok' });
+    expect(dump.r.status).not.toBe(0);
+    expect(existsSync(join(dump.home, 'curl.argv'))).toBe(false);
+    const upload = setup({ s3: true, aws: 'fail', heartbeat: 'ok' });
+    expect(upload.r.status).not.toBe(0);
+    expect(existsSync(join(upload.home, 'curl.argv'))).toBe(false);
   }, 15_000);
 
   test('F11: the password reaches pg_dump through PGPASSWORD, never argv', () => {
