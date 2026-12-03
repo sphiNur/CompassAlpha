@@ -5,9 +5,12 @@
  */
 import { useEffect, useState } from 'react';
 import { useStoreContext } from './useStoreContext';
-import { defaultReportStore } from '../lib/reportStore';
+import { defaultReportStore, type ReportStoreOptions } from '../lib/reportStore';
 
-export function useReportStore(readableStores: ReadonlyArray<{ id: string }> | undefined): {
+export function useReportStore(
+  readableStores: ReadonlyArray<{ id: string }> | undefined,
+  options: ReportStoreOptions = {},
+): {
   /** '' = all stores. */
   storeId: string;
   setStoreId: (storeId: string) => void;
@@ -23,7 +26,7 @@ export function useReportStore(readableStores: ReadonlyArray<{ id: string }> | u
   useEffect(() => {
     setPicked(null);
   }, [contextKey]);
-  const storeId = picked ?? defaultReportStore(context, readableStores);
+  const storeId = picked ?? defaultReportStore(context, readableStores, options);
   return {
     storeId,
     setStoreId: setPicked,

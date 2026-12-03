@@ -12,6 +12,7 @@
  * Pure; tests in __tests__/historyBreakdown.test.ts.
  */
 import { toCents } from '@compass/contracts/money';
+import { qtyMilliOrZero } from '@compass/contracts/quantity';
 import type { RouterOutputs } from '../../../lib/trpc';
 import { splitPaymentMethod } from './settlement';
 
@@ -50,6 +51,27 @@ export interface VisibleHistoryRow {
   qty: string | null;
   lineTotal: string | null;
   perStoreSplits: HistorySplit[];
+  /**
+   * What was ordered: by the run's stores together, or by the store
+   * shown. Null when nothing was (the purchaser added the product, or the
+   * store got goods it had not ordered).
+   */
+  orderedQty: string | null;
+}
+
+/** A quantity that is more than nothing, or null. */
+const orderedOrNull = (qty: string | null | undefined): string | null =>
+  qty != null && qtyMilliOrZero(qty) > 0n ? qty : null;
+
+/**
+ * How a bought line compares with its order: 'same', 'differs', or
+ * 'unordered' when there was no order for it. Null for a line that was
+ * not bought: it has nothing to compare.
+ */
+export function orderedDiff(row: VisibleHistoryRow): 'same' | 'differs' | 'unordered' | null {
+  if (row.item.status !== 'purchased') return null;
+  if (row.orderedQty === null) return 'unordered';
+  return qtyMilliOrZero(row.qty) === qtyMilliOrZero(row.orderedQty) ? 'same' : 'differs';
 }
 
 /**
@@ -66,6 +88,7 @@ export function visibleHistoryRows(
       qty: item.purchasedQty,
       lineTotal: item.amount,
       perStoreSplits: breakdown.splits.filter((split) => split.skuId === item.skuId),
+      orderedQty: orderedOrNull(item.plannedQty),
     }));
   }
 
@@ -86,6 +109,7 @@ export function visibleHistoryRows(
           qty: split.qty,
           lineTotal: split.amount,
           perStoreSplits: [split],
+          orderedQty: orderedOrNull(demandBySku.get(item.skuId)),
         },
       ];
     }
@@ -96,6 +120,7 @@ export function visibleHistoryRows(
           qty: demandBySku.get(item.skuId) ?? null,
           lineTotal: null,
           perStoreSplits: [],
+          orderedQty: orderedOrNull(demandBySku.get(item.skuId)),
         },
       ];
     }

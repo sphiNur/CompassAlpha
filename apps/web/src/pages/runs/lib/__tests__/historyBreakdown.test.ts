@@ -3,6 +3,7 @@ import {
   historyBreakdownOf,
   historyHeadline,
   linePaymentOf,
+  orderedDiff,
   visibleHistoryRows,
   type HistoryDetail,
   type HistoryItem,
@@ -139,5 +140,68 @@ describe('history detail breakdown', () => {
         false,
       ),
     ).toBe('transfer');
+  });
+});
+
+describe('what was ordered, next to what was bought', () => {
+  /** Beef: 5 ordered (A 3, B 2), 10.3 bought. Salt: added by the purchaser. Rice: as ordered. */
+  const run = {
+    ...detail,
+    items: [
+      item('beef', { plannedQty: '5', purchasedQty: '10.3' }),
+      item('salt', { plannedQty: '0', purchasedQty: '1' }),
+      item('rice', { plannedQty: '4.000', purchasedQty: '4' }),
+      item('pear', { status: 'unavailable', plannedQty: '4', purchasedQty: null, amount: null }),
+    ],
+    splits: [
+      split('beef', 'A', '8.3'),
+      split('beef', 'B', '2'),
+      split('salt', 'A', '1'),
+      split('rice', 'A', '4'),
+    ],
+    perStoreDemand: [
+      { storeId: 'A', skuId: 'beef', qty: '3' },
+      { storeId: 'B', skuId: 'beef', qty: '2' },
+      { storeId: 'A', skuId: 'rice', qty: '4' },
+      { storeId: 'B', skuId: 'pear', qty: '4' },
+    ],
+  } as unknown as HistoryDetail;
+
+  test('the whole run compares with the order of all its stores', () => {
+    const rows = visibleHistoryRows(historyBreakdownOf(run), null);
+    expect(rows.map((r) => [r.item.skuId, r.orderedQty, orderedDiff(r)])).toEqual([
+      ['beef', '5', 'differs'],
+      ['salt', null, 'unordered'],
+      ['rice', '4.000', 'same'],
+      // Not bought: nothing to compare.
+      ['pear', '4', null],
+    ]);
+  });
+
+  test('one store compares its part with its own order', () => {
+    const breakdown = historyBreakdownOf(run);
+    expect(
+      visibleHistoryRows(breakdown, 'A').map((r) => [
+        r.item.skuId,
+        r.qty,
+        r.orderedQty,
+        orderedDiff(r),
+      ]),
+    ).toEqual([
+      ['beef', '8.3', '3', 'differs'],
+      ['salt', '1', null, 'unordered'],
+      ['rice', '4', '4', 'same'],
+    ]);
+    expect(
+      visibleHistoryRows(breakdown, 'B').map((r) => [
+        r.item.skuId,
+        r.qty,
+        r.orderedQty,
+        orderedDiff(r),
+      ]),
+    ).toEqual([
+      ['beef', '2', '2', 'same'],
+      ['pear', '4', '4', null],
+    ]);
   });
 });

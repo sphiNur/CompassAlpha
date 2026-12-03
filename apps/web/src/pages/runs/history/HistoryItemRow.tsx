@@ -12,6 +12,7 @@ import { rowName } from '../../../lib/productName';
 import { confirmStatusLabel } from '../../../lib/statusLabels/delivery';
 import {
   linePaymentOf,
+  orderedDiff,
   type HistoryCorrection,
   type HistorySplit,
   type VisibleHistoryRow,
@@ -67,6 +68,10 @@ export function HistoryItemRow({
   // 2026-10-11: how each line was paid. A line paid both ways says how
   // much of each.
   const payment = linePaymentOf(it, perStoreSplits, !!storeId);
+  // What was ordered, next to what was bought: the detail listed the
+  // bought quantity alone, so a line bought at twice its order read like
+  // any other and could only be found by opening the order beside it.
+  const diff = orderedDiff(row);
   return (
     <li className="border-b border-[var(--c-divider)] px-4 py-3 last:border-b-0">
       <div className="flex items-baseline justify-between gap-2">
@@ -95,6 +100,17 @@ export function HistoryItemRow({
                 : (it.unavailableNote ?? '')}
             </>
           )}
+          {diff ? (
+            <span
+              data-testid={diff === 'same' ? undefined : 'history-line-order-differs'}
+              className={diff === 'same' ? undefined : 'font-medium text-[var(--c-warning-fg)]'}
+            >
+              {' · '}
+              {diff === 'unordered'
+                ? i18n.t('run.history.notOrdered')
+                : i18n.t('run.history.orderedQty', { qty: formatQty(row.orderedQty) })}
+            </span>
+          ) : null}
         </span>
         {it.status === 'purchased' ? (
           <span

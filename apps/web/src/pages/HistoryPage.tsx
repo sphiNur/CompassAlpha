@@ -71,7 +71,10 @@ export function HistoryPage() {
 
   const storesQuery = trpc.catalog.stores.useQuery({ permission: 'prices.view' });
   // CMP-HIS-1 (2026-10-31): start on the top bar's store, not all stores.
-  const reportStore = useReportStore(storesQuery.data ?? (storesQuery.isError ? [] : undefined));
+  // 2026-12: a reader of several stores starts on all of them (reportStore.ts).
+  const reportStore = useReportStore(storesQuery.data ?? (storesQuery.isError ? [] : undefined), {
+    allWhenSeveral: true,
+  });
   const filters: HistoryFilters = useMemo(
     () => ({ ...otherFilters, storeId: reportStore.storeId }),
     [otherFilters, reportStore.storeId],
@@ -364,7 +367,10 @@ export function HistoryPage() {
   return (
     <RunHistoryPage
       runs={data?.rows ?? []}
-      loading={historyQuery.isLoading}
+      // Also while the query waits for the stores to be known: it has not
+      // started then (`isLoading` is false), and the page said "0 runs ·
+      // 0" over "no runs yet" until it had.
+      loading={historyQuery.isPending && historyQuery.fetchStatus !== 'paused'}
       fetching={historyQuery.isFetching}
       failed={historyQuery.isError && !data}
       waitingOffline={!data && historyQuery.fetchStatus === 'paused'}
@@ -372,6 +378,8 @@ export function HistoryPage() {
       summaryTotal={data?.summary.total ?? '0'}
       summaryItemsTotal={data?.summary.itemsTotal ?? '0'}
       summaryExpensesTotal={data?.summary.expensesTotal ?? '0'}
+      summaryCash={data?.summary.cash ?? '0'}
+      summaryTransfer={data?.summary.transfer ?? '0'}
       pagination={
         data
           ? {
