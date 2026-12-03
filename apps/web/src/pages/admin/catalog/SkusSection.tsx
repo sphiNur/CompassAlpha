@@ -5,6 +5,8 @@
 import { useDeferredValue, useId, useMemo, useState } from 'react';
 import {
   Button,
+  Chip,
+  ChipBar,
   DataState,
   EmptyState,
   Field,
@@ -60,6 +62,16 @@ interface SkuDraft {
   stepTouched: boolean;
   /** As typed (NEW-07); readSortIndex reads it. */
   sortText: string;
+  /**
+   * 2026-12: a new product needs a category, and one that has a category
+   * keeps one. A product from before the rule may be saved without.
+   */
+  categoryRequired: boolean;
+  /**
+   * 2026-12: quantities are already recorded in this unit (orders,
+   * purchases, recipes, stock), so it stands; the server refuses a change.
+   */
+  unitFixed: boolean;
 }
 
 /** Example names, each in its own field's language. */
@@ -108,13 +120,22 @@ export function SkusSection() {
   // as on the order page (useCatalogFilter.ts), and run once, not twice.
   const deferredQuery = useDeferredValue(searchQuery);
   const tokens = useMemo(() => normalizeQuery(deferredQuery), [deferredQuery]);
-  const filteredSkus = useMemo(
-    () =>
-      tokens && skusQuery.data
-        ? skusQuery.data.filter((sk) => matchesNameLike({ names: sk.names, code: sk.code }, tokens))
-        : null,
-    [tokens, skusQuery.data],
+  // 2026-12: the products filed under no category, so they can be found
+  // and filed. The chip is there while there are any.
+  const [onlyUncategorized, setOnlyUncategorized] = useState(false);
+  const uncategorizedCount = useMemo(
+    () => (skusQuery.data ?? []).filter((sk) => sk.categoryId === null).length,
+    [skusQuery.data],
   );
+  const showUncategorized = onlyUncategorized && uncategorizedCount > 0;
+  const filteredSkus = useMemo(() => {
+    if (!skusQuery.data || (!tokens && !showUncategorized)) return null;
+    return skusQuery.data.filter(
+      (sk) =>
+        (!showUncategorized || sk.categoryId === null) &&
+        (!tokens || matchesNameLike({ names: sk.names, code: sk.code }, tokens)),
+    );
+  }, [tokens, showUncategorized, skusQuery.data]);
   // A11Y-12 (2026-10-31): read the number of matches out once typing
   // settles: the length of the list below.
   const matchCount = filteredSkus ? filteredSkus.length : null;
@@ -173,6 +194,7 @@ export function SkusSection() {
     create.isPending || update.isPending,
   );
   const sortIndex = draft ? readSortIndex(draft.sortText) : null;
+  const categoryMissing = !!draft && draft.categoryRequired && !draft.categoryId;
 
   return (
     <div className="px-4 py-3">
@@ -188,6 +210,8 @@ export function SkusSection() {
             step: defaultStepForUnit('pcs'),
             stepTouched: false,
             sortText: '100',
+            categoryRequired: true,
+            unitFixed: false,
           })
         }
         showArchived={includeArchived}
@@ -211,6 +235,19 @@ export function SkusSection() {
           clearAriaLabel={i18n.t('common.clear')}
         />
       </div>
+      {uncategorizedCount > 0 ? (
+        <div className="mb-3">
+          <ChipBar variant="toggles" wrap ariaLabel={i18n.t('admin.field.category')}>
+            <Chip
+              data-testid="sku-filter-uncategorized"
+              selected={showUncategorized}
+              onClick={() => setOnlyUncategorized(!showUncategorized)}
+            >
+              {i18n.t('admin.skus.noCategory', { n: uncategorizedCount })}
+            </Chip>
+          </ChipBar>
+        </div>
+      ) : null}
 
       <DataState
         query={skusQuery}
@@ -282,6 +319,8 @@ export function SkusSection() {
                             step: snapStepToCanonical(sk.step),
                             stepTouched: false,
                             sortText: String(sk.sortIndex),
+                            categoryRequired: sk.categoryId !== null,
+                            unitFixed: sk.inUse,
                           })
                         }
                         onArchive={() => remove.mutate({ skuId: sk.id })}
@@ -309,8 +348,13 @@ export function SkusSection() {
             block
             loading={create.isPending || update.isPending}
             disabled={
-              !draft || !hasAnyName(draft.names) || !draft.unit.trim() || sortIndex === null
+              !draft ||
+              !hasAnyName(draft.names) ||
+              !draft.unit.trim() ||
+              sortIndex === null ||
+              categoryMissing
             }
+            disabledHint={categoryMissing ? i18n.t('admin.errors.categoryRequired') : undefined}
             onClick={() => {
               if (!draft || sortIndex === null) return;
               const names = cleanNames(draft.names);
@@ -320,7 +364,8 @@ export function SkusSection() {
                   categoryId: draft.categoryId,
                   code: draft.code || null,
                   names,
-                  unit: draft.unit,
+                  // A fixed unit is not sent: it stands as stored.
+                  ...(draft.unitFixed ? {} : { unit: draft.unit }),
                   step: draft.step,
                   sortIndex,
                 });
@@ -348,12 +393,16 @@ export function SkusSection() {
               examples={SKU_EXAMPLES}
               autoFocus
             />
-            <Field label={i18n.t('admin.field.category')}>
+            <Field label={i18n.t('admin.field.category')} required={draft.categoryRequired}>
               <Select
+                data-testid="sku-category"
                 value={draft.categoryId ?? ''}
                 onChange={(e) => setDraft({ ...draft, categoryId: e.target.value || null })}
               >
-                <option value="">—</option>
+                {/* "No category" stays a choice only where it is allowed. */}
+                <option value="" disabled={draft.categoryRequired}>
+                  —
+                </option>
                 {/* 2026-10-21 audit CA-40 / E-16: archived categories are
                     not offered — except the one this SKU already uses, so
                     the Select doesn't go blank and silently re-file it. */}
@@ -376,6 +425,8 @@ export function SkusSection() {
                   produced 个 / ta / Pcs / karobka duplicates in prod. */}
               <Field label={i18n.t('admin.field.unit')} required>
                 <Select
+                  data-testid="sku-unit"
+                  disabled={draft.unitFixed}
                   value={draft.unit}
                   onChange={(e) => {
                     // S2 (2026-11-13): the step follows the unit (kg → 0.5)
@@ -408,6 +459,11 @@ export function SkusSection() {
                 </Select>
               </Field>
             </div>
+            {draft.unitFixed ? (
+              <p data-testid="sku-unit-fixed" className="text-old-label text-[var(--c-fg-muted)]">
+                {i18n.t('admin.errors.unitInUse')}
+              </p>
+            ) : null}
             <Field label={i18n.t('admin.field.code')}>
               <Input
                 value={draft.code}

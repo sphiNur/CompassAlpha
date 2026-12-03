@@ -1055,6 +1055,10 @@ export const en = {
   'admin.errors.bindingNotFound': 'This role was already taken away. Refresh to check.',
   'admin.errors.slugTaken': 'That short code is already in use.',
   'admin.errors.codeTaken': 'That code is already in use.',
+  'admin.errors.categoryRequired': 'Choose a category.',
+  'admin.errors.unitInUse':
+    'The unit can no longer be changed: orders, purchases, recipes or stock already count this product in it. For another unit, add a new product.',
+  'admin.skus.noCategory': 'No category ({n})',
   'admin.errors.invalidExpiresAt': 'Expiry must be a valid future date and time.',
   'admin.errors.cannotLeaveZeroStores': 'A member must remain assigned to at least one store.',
   'admin.errors.cannotRemoveLastAdmin':
