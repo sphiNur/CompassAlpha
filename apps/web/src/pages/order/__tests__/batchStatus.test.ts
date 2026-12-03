@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { isLockedStatus, otherRejectedBatch } from '../batchStatus';
+import { canEditSent, isLockedStatus, otherRejectedBatch } from '../batchStatus';
 
 // Review ORD-10 (2026-11, step 2): what the order page's hooks and views
 // ask of a batch's status, said once.
@@ -36,5 +36,42 @@ describe('otherRejectedBatch', () => {
   test('none rejected, or nothing loaded yet', () => {
     expect(otherRejectedBatch([{ id: 'a', status: 'submitted' }], 'x')).toBeNull();
     expect(otherRejectedBatch(undefined, 'x')).toBeNull();
+  });
+});
+
+describe('canEditSent', () => {
+  const sent = {
+    id: 's1',
+    status: 'submitted',
+    initiatedByMemberId: 'me',
+    claimedByMemberId: null,
+  };
+
+  test('my sent order that no one has started reviewing', () => {
+    expect(canEditSent(sent, 'me')).toBe(true);
+  });
+
+  test('not once another reviewer has picked it up', () => {
+    expect(canEditSent({ ...sent, claimedByMemberId: 'boss' }, 'me')).toBe(false);
+  });
+
+  test('still mine to change when I am the one reviewing it', () => {
+    expect(canEditSent({ ...sent, claimedByMemberId: 'me' }, 'me')).toBe(true);
+  });
+
+  test('not someone else’s order', () => {
+    expect(canEditSent({ ...sent, initiatedByMemberId: 'other' }, 'me')).toBe(false);
+  });
+
+  test('only while it waits for review', () => {
+    for (const status of ['draft', 'rejected', 'approved', 'in_run', 'archived']) {
+      expect(canEditSent({ ...sent, status }, 'me')).toBe(false);
+    }
+  });
+
+  test('not an order the server has not answered for yet, or none', () => {
+    expect(canEditSent({ ...sent, id: 'optimistic' }, 'me')).toBe(false);
+    expect(canEditSent(null, 'me')).toBe(false);
+    expect(canEditSent(sent, undefined)).toBe(false);
   });
 });

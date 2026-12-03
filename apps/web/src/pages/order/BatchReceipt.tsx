@@ -46,6 +46,7 @@ export function BatchReceipt({
   withdrawing,
   onBack,
   onNewBatch,
+  onEditSent,
   staleWarning,
 }: {
   batch: BannerBatch & { totals?: ReviewTotal[]; extras?: ExtraDraft[] };
@@ -65,6 +66,8 @@ export function BatchReceipt({
   onBack?: () => void;
   /** The page's own sent batch: "Place another order". */
   onNewBatch?: () => void;
+  /** Change this sent order in place; absent once a reviewer has it. */
+  onEditSent?: () => void;
   /** The page's batch failed to refresh (shown under the sticky strip). */
   staleWarning?: ReactNode;
 }) {
@@ -111,6 +114,19 @@ export function BatchReceipt({
           onWithdraw={onWithdraw}
           withdrawing={withdrawing}
         />
+        {/* Until a reviewer picks the order up it can be changed where it
+            is. Withdrawing took it out of the review queue, and sending it
+            again told the reviewers of a "new" order a second time. */}
+        {onEditSent ? (
+          <div className="flex flex-col gap-1.5">
+            <Button block variant="pearl" onClick={onEditSent} data-testid="order-edit-sent-start">
+              {i18n.t('order.editSent.action')}
+            </Button>
+            <p className="text-center text-old-label text-[var(--c-fg-muted)]">
+              {i18n.t('order.editSent.hint')}
+            </p>
+          </div>
+        ) : null}
         {/* ORD-13 (2026-10-30): an extras-only batch said "nothing chosen
             yet"; its extras are listed below. */}
         {totals.length > 0 || extras.length === 0 ? (

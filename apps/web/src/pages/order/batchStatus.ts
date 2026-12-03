@@ -20,3 +20,31 @@ export function otherRejectedBatch<B extends { id: string; status: string }>(
 ): B | null {
   return (batches ?? []).find((b) => b.status === 'rejected' && b.id !== shownId) ?? null;
 }
+
+/**
+ * Whether the person who sent `batch` can still change it without
+ * withdrawing it: it is theirs, it waits for review, and no one else has
+ * started reviewing it. The domain's own rule (assertCanEditSession): until
+ * a reviewer picks the order up, its owner may go on changing it.
+ *
+ * People withdrew a sent order, changed a line or two and sent it again;
+ * the order left the review queue meanwhile and the reviewers were told
+ * of a "new" order a second time.
+ */
+export function canEditSent(
+  batch:
+    | {
+        id: string;
+        status: string;
+        initiatedByMemberId?: string | null;
+        claimedByMemberId?: string | null;
+      }
+    | null
+    | undefined,
+  myMemberId: string | null | undefined,
+): boolean {
+  if (!batch || !myMemberId) return false;
+  if (batch.id === 'optimistic' || batch.status !== 'submitted') return false;
+  if (batch.initiatedByMemberId !== myMemberId) return false;
+  return !batch.claimedByMemberId || batch.claimedByMemberId === myMemberId;
+}

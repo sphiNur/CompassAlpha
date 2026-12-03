@@ -1152,6 +1152,15 @@ export const uz = {
     'Avval joriy qoralamani yuboring yoki tozalang, keyin bu partiyani tahrirlash yoki qaytarib olish uchun qayting.',
   'order.receipt.submittedItems': 'Siz yuborgan mahsulotlar',
   'order.withdraw': 'Qaytarib olish',
+  'order.editSent.action': 'Qoʻshish yoki oʻzgartirish',
+  'order.editSent.hint':
+    'Hali hech kim tekshirishni boshlamagan. Buyurtmani qaytarib olmasdan oʻzgartirish mumkin.',
+  'order.editSent.banner.title': 'Yuborilgan buyurtma oʻzgartirilmoqda',
+  'order.editSent.banner.body':
+    'Har bir oʻzgarish darhol saqlanadi. Tekshiruvchi tekshirishni boshlagach, buyurtmani bu yerda oʻzgartirib boʻlmaydi.',
+  'order.editSent.done': 'Tayyor',
+  'order.editSent.closed':
+    'Tekshiruvchi tekshirishni boshladi, buyurtmani endi oʻzgartirib boʻlmaydi.',
   'order.toast.submitted': 'Buyurtma yuborildi ✓',
   'order.toast.submitFailedNetwork':
     'Internet yoʻq — buyurtma yuborilmadi. Internet qaytgach, «Buyurtmani yuborish»ni yana bosing.',

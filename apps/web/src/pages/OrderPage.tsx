@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Banner,
   Button,
@@ -11,6 +11,7 @@ import {
   Sheet,
   StickyPageBar,
   SkeletonList,
+  useToast,
 } from '@compass/ui';
 import { DockSearch } from '../components/dock/DockSearch';
 import { CategoryIcon } from '../components/CategoryIcon';
@@ -109,9 +110,18 @@ export function OrderPage() {
     openBatch,
     closeOtherBatch,
     showSent,
-  } = useBatchView(currentStoreId);
+    canEditSent,
+    editingSent,
+    editSentRef,
+    startEditSent,
+    stopEditSent,
+    editSentClosed,
+    dismissEditSentClosed,
+  } = useBatchView(currentStoreId, session?.member.memberId);
 
   const queryClient = useQueryClient();
+  const utils = trpc.useUtils();
+  const toast = useToast();
   // The offline outbox. Its replay (and the "did not sync" toast) lives at
   // app level now (CMP-FE-3, hooks/useOutboxReplay.ts).
   const offline = useOfflineQueue();
@@ -119,6 +129,7 @@ export function OrderPage() {
     memberId: session?.member.memberId,
     orgTimeZone,
     newBatchRef,
+    editSentRef,
     sendQueued: offline.sendQueued,
   });
   const saveExtras = useExtrasSave({
@@ -202,7 +213,11 @@ export function OrderPage() {
   // store), so they can be changed before Submit. Nothing is submitted.
   // Asked for only while the draft is empty.
   const draftEmpty =
-    !!currentStoreId && !isReadOnly && sessionQuery.isSuccess && selectedCount === 0;
+    !!currentStoreId &&
+    !isReadOnly &&
+    !editingSent &&
+    sessionQuery.isSuccess &&
+    selectedCount === 0;
   const lastSubmittedQuery = trpc.order.lastSubmitted.useQuery(
     { storeId: currentStoreId ?? '' },
     { enabled: draftEmpty },
@@ -249,9 +264,35 @@ export function OrderPage() {
     : i18n.t('order.action.submitCount', { n: selectedCount });
 
   const viewingOtherBatch = otherBatch !== null;
+  // Changing a sent order in place: every change is saved as it is made,
+  // so the main button only says "done" and goes back to the receipt.
+  const [finishingEdit, setFinishingEdit] = useState(false);
+  const finishEditSent = () => {
+    if (finishingEdit) return;
+    setFinishingEdit(true);
+    void flushAllPendingAdjusts().finally(() => {
+      setFinishingEdit(false);
+      stopEditSent();
+      if (currentStoreId) void utils.order.todaySession.invalidate({ storeId: currentStoreId });
+      // What was sent now includes these changes (domain: submittedSnapshot);
+      // the receipt compares against it.
+      void utils.order.submittedVersion.invalidate();
+    });
+  };
+  // A reviewer picked the order up (or it was approved) while it was being
+  // changed: the page is the receipt again, and says why.
+  useEffect(() => {
+    if (!editSentClosed) return;
+    toast.info(i18n.t('order.editSent.closed'));
+    dismissEditSentClosed();
+  }, [editSentClosed, dismissEditSentClosed, toast, i18n]);
   usePageMainButton(
-    mainButtonText,
+    editingSent ? i18n.t('order.editSent.done') : mainButtonText,
     () => {
+      if (editingSent) {
+        finishEditSent();
+        return;
+      }
       if (!canSubmit || selectedCount === 0 || submit.isPending || viewingOtherBatch) return;
       if (!sessionQuery.data) return;
       // Offline, handleSubmit says that submitting needs a network.
@@ -261,12 +302,16 @@ export function OrderPage() {
       // RE-ORD-1 (2026-10-30): while another batch is shown read-only the
       // button would still act on the current draft — tapping it submitted
       // a batch the user was not looking at. No main button there.
-      visible: canSubmit && selectedCount > 0 && !sessionBlocked && !viewingOtherBatch,
-      active: selectedCount > 0 && !submit.isPending && !sessionBlocked,
+      visible: editingSent
+        ? !viewingOtherBatch
+        : canSubmit && selectedCount > 0 && !sessionBlocked && !viewingOtherBatch,
+      active: editingSent
+        ? !finishingEdit
+        : selectedCount > 0 && !submit.isPending && !sessionBlocked,
       // 2026-11-14 (owner): a circle on the nav's row; the count of
       // chosen items is its badge, the text its name.
-      icon: 'send',
-      badge: selectedCount,
+      icon: editingSent ? 'check' : 'send',
+      badge: editingSent ? undefined : selectedCount,
     },
   );
 
@@ -368,6 +413,7 @@ export function OrderPage() {
         {...receiptProps}
         batch={sessionQuery.data}
         onNewBatch={startNewBatch}
+        onEditSent={canEditSent ? startEditSent : undefined}
         staleWarning={staleWarning}
       />
     );
@@ -467,6 +513,17 @@ export function OrderPage() {
         </ChipBar>
       </StickyPageBar>
       {staleWarning}
+      {editingSent ? (
+        <div className="px-4 pt-3">
+          <Banner
+            tone="info"
+            data-testid="order-edit-sent"
+            title={i18n.t('order.editSent.banner.title')}
+          >
+            {i18n.t('order.editSent.banner.body')}
+          </Banner>
+        </div>
+      ) : null}
       {/* ORD-3 (2026-10-30): changes waiting in the outbox were invisible. */}
       <PendingSyncNotice count={pendingChangeCount(offline.pendingEntries)} saving={offline.savingSlow} />
       {rejected ? (

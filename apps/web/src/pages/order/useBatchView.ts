@@ -14,9 +14,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { focusAfter } from '@compass/ui';
 import { trpc } from '../../lib/trpc';
 import { useTelegramBackButton } from '../../hooks/useTelegram';
-import { isLockedStatus } from './batchStatus';
+import { canEditSent, isLockedStatus } from './batchStatus';
 
-export function useBatchView(storeId: string | null) {
+export function useBatchView(storeId: string | null, myMemberId?: string) {
   const utils = trpc.useUtils();
   /**
    * "I want to start a fresh batch" (2026-07-30).
@@ -91,6 +91,10 @@ export function useBatchView(storeId: string | null) {
     if (!storeId) return;
     setNewBatch(true);
     newBatchRef.current = true;
+    // The batch just sent is still the one "picked" (showSent): left
+    // picked, it came back as another batch's read-only receipt in place
+    // of the empty catalog, with "back to the current order" above it.
+    setViewBatchId(null);
     utils.order.todaySession.setData({ storeId }, null);
     // DX-IX-4 (2026-11-01): the button goes away with the receipt; start
     // keyboard focus at the top of the new order (the page heading), not
@@ -135,13 +139,59 @@ export function useBatchView(storeId: string | null) {
   }, []);
 
   const sessionStatus = sessionQuery.data?.status ?? null;
+
+  /**
+   * Changing the page's own sent order in place (batchStatus.canEditSent):
+   * the catalog again, on the sent order's quantities, each change saved
+   * to that order. The mode holds the order's id, and ends by itself when
+   * the order stops being changeable (a reviewer picked it up, it was
+   * approved, another store) so a refused write is the exception.
+   */
+  const [editSentId, setEditSentId] = useState<string | null>(null);
+  const editSentRef = useRef<string | null>(null);
+  const own = sessionQuery.data;
+  const ownEditable = canEditSent(own, myMemberId);
+  const editingSent = editSentId !== null && ownEditable && own?.id === editSentId;
+  const startEditSent = useCallback(() => {
+    if (!own || !canEditSent(own, myMemberId)) return;
+    setViewBatchId(null);
+    setEditSentId(own.id);
+    editSentRef.current = own.id;
+  }, [own, myMemberId]);
+  const stopEditSent = useCallback(() => {
+    setEditSentId(null);
+    editSentRef.current = null;
+  }, []);
+  /** The mode ended without the person ending it. */
+  const [editSentClosed, setEditSentClosed] = useState(false);
+  useEffect(() => {
+    if (editSentId === null || editingSent) return;
+    // No answer yet (a refetch under way) is not a reason to leave.
+    if (own === undefined) return;
+    stopEditSent();
+    setEditSentClosed(true);
+  }, [editSentId, editingSent, own, stopEditSent]);
+  useEffect(() => {
+    stopEditSent();
+    setEditSentClosed(false);
+  }, [storeId, stopEditSent]);
+  useTelegramBackButton(stopEditSent, editingSent && !otherBatch);
+
   return {
     sessionQuery,
     batchesQuery,
     sessionStatus,
     /** While starting a new batch the locked session is not what we're
      *  editing, so nothing is read-only. */
-    isReadOnly: isLockedStatus(sessionStatus) && !newBatch,
+    isReadOnly: isLockedStatus(sessionStatus) && !newBatch && !editingSent,
+    /** The page's own sent order can still be changed in place. */
+    canEditSent: ownEditable && !newBatch,
+    editingSent,
+    editSentRef,
+    startEditSent,
+    stopEditSent,
+    editSentClosed,
+    dismissEditSentClosed: () => setEditSentClosed(false),
     newBatchRef,
     startNewBatch,
     canLeaveNewBatch,

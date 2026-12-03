@@ -1218,6 +1218,13 @@ export const en = {
     'Submit or clear the current draft first, then come back to edit or withdraw this batch.',
   'order.receipt.submittedItems': 'Items you submitted',
   'order.withdraw': 'Withdraw',
+  'order.editSent.action': 'Add or change items',
+  'order.editSent.hint': 'No one has started reviewing it yet. You can change it without withdrawing it.',
+  'order.editSent.banner.title': 'Changing a sent order',
+  'order.editSent.banner.body':
+    'Each change is saved as you make it. Once a reviewer starts on the order, it can no longer be changed here.',
+  'order.editSent.done': 'Done',
+  'order.editSent.closed': 'A reviewer has started on this order, so it can no longer be changed.',
   'order.toast.submitted': 'Order submitted ✓',
   'order.toast.submitFailedNetwork':
     "Order not submitted — no connection. Tap Submit order again once you're online.",
