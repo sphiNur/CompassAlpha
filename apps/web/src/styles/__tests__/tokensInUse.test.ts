@@ -25,8 +25,9 @@ const light = themeOf({ 'data-theme': 'native' });
  * Custom properties the app sets from JavaScript (no stylesheet declares
  * them; every reader has a fallback): the Telegram chrome insets
  * (hooks/useTelegramChromeInsets.ts), the MainButton height
- * (lib/mainButtonInset.ts) and the top inset the page scrolls under
- * (Shell.tsx, from app/shell/TopBar.tsx).
+ * (lib/mainButtonInset.ts), the top inset the page scrolls under
+ * (Shell.tsx, from app/shell/TopBar.tsx) and how many items the bottom
+ * bar has (app/shell/BottomNav.tsx).
  */
 const RUNTIME_VARS = [
   '--app-chrome-reserve',
@@ -35,6 +36,7 @@ const RUNTIME_VARS = [
   '--app-chrome-pad-right',
   '--app-main-btn-h',
   '--app-top-inset',
+  '--app-nav-items',
 ];
 
 describe('colour tokens in use', () => {

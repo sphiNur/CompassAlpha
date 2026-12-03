@@ -273,6 +273,19 @@ export function IconSettings(props: IconProps) {
   );
 }
 
+/**
+ * A gear (2026-12): the Settings button on every page's first line. On
+ * its own, without a word beside it, the sliders above read as a filter.
+ */
+export function IconGear(props: IconProps) {
+  return (
+    <svg {...svgBase(props)}>
+      <path d="M10.4 5.08 10.58 2.51h2.84l.18 2.57 2.16.9 1.95-1.7 2.01 2.01-1.7 1.95.9 2.16 2.57.18v2.84l-2.57.18-.9 2.16 1.7 1.95-2.01 2.01-1.95-1.7-2.16.9-.18 2.57h-2.84l-.18-2.57-2.16-.9-1.95 1.7-2.01-2.01 1.7-1.95-.9-2.16-2.57-.18v-2.84l2.57-.18.9-2.16-1.7-1.95 2.01-2.01 1.95 1.7Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
 /** Search (2026-11-15): the dock's search button (order page). */
 export function IconSearch(props: IconProps) {
   return (

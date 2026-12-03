@@ -467,6 +467,27 @@ export function chineseWordsKeepApart(cats: Catalogs): string[] {
   return found;
 }
 
+/**
+ * 2026-12: every item of the bottom bar shows its short word under its
+ * icon, on one line, and five items share a phone's width. A word of more
+ * than NAV_SHORT_MAX characters is cut with "…" there, so it is refused
+ * here. Counted in characters (code points), not bytes.
+ */
+export const NAV_SHORT_MAX = 10;
+export function navShortFits(cats: Catalogs): string[] {
+  const found: string[] = [];
+  for (const lang of LANGS) {
+    for (const [key, value] of Object.entries(cats[lang])) {
+      if (!key.startsWith('nav.short.')) continue;
+      const length = [...value].length;
+      if (length > NAV_SHORT_MAX) {
+        found.push(`${lang} ${key}: "${value}" is ${length} characters, over ${NAV_SHORT_MAX}`);
+      }
+    }
+  }
+  return found;
+}
+
 // ── The gates ───────────────────────────────────────────────────────────
 
 export const RULES: ReadonlyArray<readonly [name: string, rule: (cats: Catalogs) => string[]]> = [
@@ -495,4 +516,5 @@ export const RULES: ReadonlyArray<readonly [name: string, rule: (cats: Catalogs)
   ['void is one word per language, not cancel or delete', voidIsOneWord],
   ['actions on the same screen read differently', distinctActions],
   ['zh: cancel, void and contributor keep their own words', chineseWordsKeepApart],
+  ['the bottom bar words (nav.short.*) are at most 10 characters', navShortFits],
 ];

@@ -29,7 +29,8 @@ export function GroupSwitch({
 }) {
   const i18n = useI18n();
   return (
-    <div className="px-4 pt-3" data-testid="group-switch">
+    // On the page's first line, beside the Settings button (ShellHeader).
+    <div data-testid="group-switch">
       <Segmented<Tab>
         value={tab}
         ariaLabel={i18n.t('nav.group.switchAria')}

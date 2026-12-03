@@ -3123,7 +3123,7 @@ export const uz = {
     'Yetkazib berish boshlandi, roʻyxatni hozir oʻzgartirib boʻlmaydi. Hali hech bir doʻkon tovarni olmagan boʻlsa, avval xaridga qayting.',
   // Owner 2026-11-23: tab groups, the receiving record, the settlement page's history link.
   'nav.group.orders': 'Buyurtmalar',
-  'nav.short.group.orders': 'Buyurtmalar',
+  'nav.short.group.orders': 'Buyurtma',
   'nav.group.switchAria': 'Boʻlim sahifasi',
   'confirm.records.title': 'Qabul tarixi',
   'confirm.records.hint': 'Doʻkon soʻnggi ikki haftada qabul qilgan mahsulotlar.',

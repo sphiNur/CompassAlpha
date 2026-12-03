@@ -156,8 +156,8 @@ async function run() {
     for (let i = 0; i < tabs.length; i++) {
       const tab = (await page.$$(TAB_SELECTOR))[i];
       if (!tab) break;
-      // Only the open item shows its word (owner 2026-11-17); the name is
-      // on every item.
+      // Every item shows its short word (2026-12); its full name is its
+      // aria-label.
       const label = (await tab.getAttribute('aria-label')) ?? '?';
       const errorsBefore = realErrorCount();
       await tab.click();
@@ -166,6 +166,21 @@ async function run() {
       const newErrors = errorsAfter - errorsBefore;
       record(`tab "${label}" rendered without new JS errors`, newErrors === 0, `+${newErrors}`);
     }
+    // 2026-12: every item of the bar has its word under its icon, and
+    // every page has the Settings button on its first line.
+    const barWords = await page
+      .locator(`${PRIMARY_NAV_SELECTOR} button .app-nav-label`)
+      .evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim()));
+    const barItems = await page.locator(`${PRIMARY_NAV_SELECTOR} button`).count();
+    record(
+      `every bar item has its word (${barWords.join(' / ')})`,
+      barItems > 0 && barWords.length === barItems && barWords.every((w) => w.length > 0),
+      `${barWords.length} of ${barItems}`,
+    );
+    record(
+      'the page has the Settings button',
+      (await page.locator('[data-testid="open-settings"]').count()) === 1,
+    );
     const moreSelector = `${PRIMARY_NAV_SELECTOR} [data-testid="nav-more"]`;
     if (await page.$(moreSelector)) {
       // Owner 2026-11-17: More is a page (its rows, Settings, Admin).

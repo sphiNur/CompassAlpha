@@ -690,10 +690,10 @@ export function RunPage() {
     if (deliveryBlock && confirmAction === 'startDelivery') setConfirmAction(null);
   }, [deliveryBlock, confirmAction]);
 
-  // 2026-11-14 (owner): the main button is a circle on the nav's row, its
-  // text the accessible name: `icon` draws the step, `badge` a count it
-  // carries, and `hint` says in words, over the row, why it waits (the
-  // text did that on the old pill).
+  // 2026-12: the main button shows its words. `text` names the step it
+  // takes, also while it cannot be taken; `hint` says why it waits, on
+  // the line over the button (from 2026-11-14 the button was a circle and
+  // the reason was its name). `badge` is a count the words do not say.
   const mainButton = useMemo<{
     text: string;
     onClick: () => void;
@@ -754,7 +754,7 @@ export function RunPage() {
                 i18n.t('run.errors.runDateInFuture')
               : undefined;
         return {
-          text: why ?? i18n.t('run.action.startPurchase'),
+          text: i18n.t('run.action.startPurchase'),
           icon: 'cart',
           hint: why,
           onClick: () => {
@@ -808,7 +808,7 @@ export function RunPage() {
           if (pendingCount === 0) {
             // Only items of other stores remain (RE-BUY-1).
             return {
-              text: i18n.t('run.action.waitingOtherStores'),
+              text: i18n.t('run.action.startDelivery'),
               icon: 'truck',
               hint: i18n.t('run.action.waitingOtherStores'),
               onClick: () => {},
@@ -842,7 +842,7 @@ export function RunPage() {
               ? i18n.t('run.offline.needNetworkToDeliver')
               : i18n.t('run.offline.waitForSync', { n: offline.pendingEntries.length });
           return {
-            text: why,
+            text: i18n.t('run.action.startDelivery'),
             icon: 'truck',
             hint: why,
             onClick: () => {},
@@ -888,7 +888,7 @@ export function RunPage() {
               .join(i18n.t('common.listSeparator')),
           });
           return {
-            text: why,
+            text: i18n.t('run.action.finish'),
             icon: 'check',
             hint: why,
             onClick: () => {},
@@ -905,7 +905,7 @@ export function RunPage() {
               : 'run.action.finishBlocked.noPermission',
           );
           return {
-            text: why,
+            text: i18n.t('run.action.finish'),
             icon: 'check',
             hint: why,
             onClick: () => {},
@@ -925,7 +925,7 @@ export function RunPage() {
         // Super-admin correction session — close it by re-freezing totals.
         if (runDetailQuery.data?.finishBlockedReason) {
           return {
-            text: i18n.t('run.errors.cannotAmend'),
+            text: i18n.t('run.action.refinalize'),
             icon: 'check',
             hint: i18n.t('run.errors.cannotAmend'),
             onClick: () => {},
