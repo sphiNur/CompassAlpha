@@ -26,6 +26,7 @@ import {
   focusAfter,
   useToast,
   SkeletonList,
+  SectionLabel,
 } from '@compass/ui';
 import type { CatalogKey } from '@compass/i18n';
 import { trpc } from '../lib/trpc';
@@ -38,7 +39,8 @@ import { useOnline } from '../hooks/useOnline';
 import { useErrToast } from '../hooks/useErrToast';
 import { useStableCallbacks } from '../hooks/useStableCallbacks';
 import { hasStorePermission } from '../lib/storePermission';
-import { useStoreContext } from '../hooks/useStoreContext';
+import { useApprovalStoreFilter } from '../hooks/useStoreContext';
+import { groupedByStore, isOneStore } from '../lib/approvalScope';
 import { adjustingSessionIds } from './approval/adjustInFlight';
 import { conflictKind } from '../lib/conflict';
 import { ApprovalCard, type ApprovalCardBusy, type ApprovalTab } from './approval/ApprovalCard';
@@ -152,9 +154,12 @@ export function ApprovalPage() {
   //   'specific' → filter pendingList by that store
   //   'all'      → no filter (server still scopes to actor's allowed set)
   //   'none'     → user has no stores; refuse to query
-  const storeCtx = useStoreContext();
-  /** Filtered to a single store — the chip already names it. */
-  const storeScoped = storeCtx.kind === 'specific';
+  // Someone who approves for several stores sees all of them, whatever
+  // store the rest of the app is on (lib/approvalScope.ts): the queue said
+  // "no orders waiting" while other stores' orders waited.
+  const storeFilter = useApprovalStoreFilter();
+  /** One store's queue. Otherwise the cards come under a line per store. */
+  const storeScoped = isOneStore(storeFilter);
 
   const myStores = session?.stores ?? [];
 
@@ -163,17 +168,17 @@ export function ApprovalPage() {
   // actual enum value); the other tabs map 1:1.
   // UI overhaul D: the waiting count on the dock's filter, from the nav's
   // own counts (one request, shared with the bottom nav's badge).
-  const navCounts = trpc.nav.counts.useQuery(
-    storeCtx.kind === 'specific' ? { storeId: storeCtx.storeId } : {},
-    { enabled: storeCtx.kind !== 'none', retry: false },
-  );
+  const navCounts = trpc.nav.counts.useQuery(storeFilter ?? {}, {
+    enabled: storeFilter !== null,
+    retry: false,
+  });
   const waitingCount = navCounts.data?.approve ?? null;
   const pendingQuery = trpc.order.pendingList.useQuery(
     {
       status: tab === 'pending' ? 'submitted' : tab,
-      ...(storeCtx.kind === 'specific' ? { storeId: storeCtx.storeId } : {}),
+      ...(storeFilter ?? {}),
     },
-    { enabled: storeCtx.kind !== 'none' },
+    { enabled: storeFilter !== null },
   );
   // CAT-7 (2026-10-30): include archived products so lines already ordered,
   // approved or bought still show their name and unit (they showed as an id
@@ -495,13 +500,37 @@ export function ApprovalPage() {
       >
         {(rows) => (
           <ul className="flex flex-col gap-2" role="list" data-approval-list="">
-            {rows.map((row) => (
+            {(storeScoped
+              ? [{ storeId: '', rows }]
+              : groupedByStore(
+                  rows,
+                  myStores.map((st) => st.id),
+                )
+            ).flatMap((group) => [
+              // Several stores: a line per store, its cards under it.
+              storeScoped ? null : (
+                <li
+                  key={`store:${group.storeId}`}
+                  data-approval-store={group.storeId}
+                  className="px-1 pt-2 first:pt-0"
+                >
+                  <SectionLabel padded={false}>
+                    {group.rows[0]?.storeName?.trim() || i18n.t('common.unknownStore')}
+                    {' · '}
+                    <span className="tabular-nums">{group.rows.length}</span>
+                  </SectionLabel>
+                </li>
+              ),
+              ...group.rows.map((row) => (
               <ApprovalCard
                 key={row.id}
                 row={row}
                 session={session}
                 tab={tab}
-                storeScoped={storeScoped}
+                // The store is named once: by the queue being one store's,
+                // or by the line above the store's cards. The card's title
+                // is who sent the order.
+                storeScoped
                 // APR-15 (2026-10-30): two cards from one person on one day
                 // were indistinguishable; only then the submit time tells
                 // them apart.
@@ -539,7 +568,8 @@ export function ApprovalPage() {
                   setActiveSessionId(activeSessionId === row.id ? null : row.id)
                 }
               />
-            ))}
+              )),
+            ])}
           </ul>
         )}
       </DataState>
