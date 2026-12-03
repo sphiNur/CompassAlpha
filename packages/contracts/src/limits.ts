@@ -486,6 +486,13 @@ export function wholeNumberIn(value: string, range: WholeNumberRange): number | 
 }
 
 /**
+ * How long after Telegram made a Mini App's sign-in data (`initData`,
+ * `auth_date`) the server still accepts it. The web reads it to tell a
+ * person whose app has been open longer to close and reopen it.
+ */
+export const TELEGRAM_INIT_DATA_MAX_AGE_SEC = 86_400;
+
+/**
  * COREAPI-04 (2026-11-09): one `system.log` call carries at most this many
  * client log events. The server refuses a bigger batch and the web sends
  * none: it used to send its whole queue (up to 500) in one call, which was

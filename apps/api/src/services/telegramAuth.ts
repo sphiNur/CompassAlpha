@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { TELEGRAM_INIT_DATA_MAX_AGE_SEC } from '@compass/contracts/limits';
 
 /**
  * Telegram Mini App initData verification per
@@ -20,7 +21,11 @@ export interface VerifyResult {
   reason?: string;
 }
 
-export function verifyInitData(initData: string, botToken: string, maxAgeSec = 86400): VerifyResult {
+export function verifyInitData(
+  initData: string,
+  botToken: string,
+  maxAgeSec = TELEGRAM_INIT_DATA_MAX_AGE_SEC,
+): VerifyResult {
   const params = new URLSearchParams(initData);
   const hash = params.get('hash');
   if (!hash) return { ok: false, reason: 'missing hash' };

@@ -745,6 +745,10 @@ export const uz = {
     'Telegram orqali kirish hali sozlanmagan. Platforma administratoriga xabar bering.',
   'auth.errors.invalidInitData':
     'Telegram orqali kirish tekshiruvdan oʻtmadi — ilovani qayta oching.',
+  'auth.reopen.title': 'Kirish muddati tugagan',
+  'auth.reopen.body':
+    'Telegram ilova ochilgandan keyin bir kun davomida kirishga ruxsat beradi. Ilovani yoping va chatdan qayta oching.',
+  'auth.reopen.close': 'Ilovani yopish',
   'auth.errors.invalidRefresh': 'Kirish muddati tugagan — qaytadan kiring.',
   'auth.errors.refreshReplayDetected':
     'Shubhali kirish faolligi aniqlandi — bu hisobning barcha qurilmalaridan chiqarildi. Qaytadan kiring.',
