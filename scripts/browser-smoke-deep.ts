@@ -373,8 +373,8 @@ async function run() {
     // ---- Bottom nav (owner 2026-11-17, 2026-11-23) ----
     // The stubbed super admin sees six tabs and Admin. Receiving shares
     // Orders' item and History shares Buying's (tabGroups.ts), so four
-    // items fit the bar (only the open one shows its word, so the bar is
-    // read by test id) and More holds Admin alone.
+    // items fit the bar (read by test id; each shows its short word,
+    // checked below) and More holds Admin alone.
     const barKeys = await page
       .locator(`${PRIMARY_NAV_SELECTOR} button`)
       .evaluateAll((els) => els.map((e) => (e.getAttribute('data-testid') ?? '').slice(4)));
@@ -383,7 +383,31 @@ async function run() {
       JSON.stringify(barKeys) === JSON.stringify(['order', 'approve', 'run', 'settlement', 'more']),
       barKeys.join(' / '),
     );
+    // 2026-12: every item shows its word under its icon.
+    const barWords = await page
+      .locator(`${PRIMARY_NAV_SELECTOR} button .app-nav-label`)
+      .evaluateAll((els) =>
+        els
+          .filter((e) => (e as HTMLElement).offsetParent !== null)
+          .map((e) => (e.textContent ?? '').trim()),
+      );
+    record(
+      'BottomNav items show their words (Orders / Review / Run / Close / More)',
+      JSON.stringify(barWords) === JSON.stringify(['Orders', 'Review', 'Run', 'Close', 'More']),
+      barWords.join(' / '),
+    );
     await clickNavTab(page, 'order');
+    // 2026-12: Settings opens from the button on the page's first line.
+    await page.locator('[data-testid="open-settings"]').click();
+    const settingsOpened = await page
+      .waitForSelector('[role="dialog"]', { timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
+    record('the Settings button opens the settings sheet', settingsOpened);
+    await page.keyboard.press('Escape');
+    await page
+      .waitForSelector('[role="dialog"]', { state: 'detached', timeout: 5_000 })
+      .catch(() => undefined);
     const switchKeys = await page
       .locator('[data-testid="group-switch"] [data-testid^="group-"]')
       .evaluateAll((els) => els.map((e) => (e.getAttribute('data-testid') ?? '').slice(6)));
@@ -426,8 +450,8 @@ async function run() {
         };
         const native = w.Telegram?.WebApp?.MainButton;
         if (native?.isVisible && native.text) return native.text;
-        // 2026-11-14: the main button is an icon circle; its words are its
-        // accessible name (aria-label), the text in older bundles.
+        // The main button's words are on it and are its accessible name
+        // (aria-label).
         const name = (b: HTMLButtonElement) => b.getAttribute('aria-label') || b.textContent || '';
         const own = [...document.querySelectorAll('button')].filter((b) =>
           /Submit order/.test(name(b)),
@@ -446,6 +470,19 @@ async function run() {
       countOf(chosenLabel) > 0,
       chosenLabel.replace(/\s+/g, ' ') || 'no Submit order action',
     );
+    // 2026-12: the words are on the button, not only its accessible name.
+    const shownWords = (
+      (await page
+        .locator('[data-testid="page-main-button-text"]')
+        .last()
+        .textContent()
+        .catch(() => '')) ?? ''
+    ).trim();
+    record(
+      'the main button shows its words',
+      shownWords.length > 0 && shownWords === chosenLabel.trim(),
+      shownWords || 'no words on the button',
+    );
 
     // ---- Approve tab ----
     // Submission flow (O1, 2026-11-13):
@@ -462,8 +499,8 @@ async function run() {
       });
       if (nativeClicked) return true;
 
-      // By accessible name: the circle's aria-label (2026-11-14), or the
-      // text of an older bundle's pill.
+      // By accessible name: the button's aria-label, which is the words
+      // it shows.
       const button = page.getByRole('button', { name: label }).last();
       if ((await button.count()) === 0) return false;
       await button.click();
@@ -635,8 +672,16 @@ async function run() {
       await wagePicker.waitFor({ state: 'detached', timeout: 5_000 }).catch(() => {
         /* record() below captures an unclosed picker */
       });
-      const emptyWageRows = await page.getByText('No wage entries recorded.').count();
-      record('Cancelling a new wage picker removes its blank detail', emptyWageRows > 0);
+      // Waited for: the picker leaves the page a moment before the list
+      // under it says it is empty again, and a count taken at once read
+      // the page between the two.
+      const emptyAgain = await page
+        .getByText('No wage entries recorded.')
+        .first()
+        .waitFor({ state: 'visible', timeout: 5_000 })
+        .then(() => true)
+        .catch(() => false);
+      record('Cancelling a new wage picker removes its blank detail', emptyAgain);
 
       await addWage.click();
       pickerReady = await wagePicker

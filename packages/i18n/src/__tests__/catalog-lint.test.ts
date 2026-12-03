@@ -25,6 +25,7 @@ import {
   htmlEntities,
   keyParity,
   mojibakeAndIsoDates,
+  navShortFits,
   placeholderMismatches,
   pluralCategories,
   pluralShortcuts,
@@ -386,6 +387,17 @@ describe('catalog lint rules catch the original findings', () => {
     expect(chineseWordsKeepApart(one({ en: '3 contributors', zh: '3 位提交人' }))).toHaveLength(1);
     expect(chineseWordsKeepApart(one({ en: 'Run cancelled', zh: '采购单已取消' }))).toEqual([]);
     expect(chineseWordsKeepApart(one({ en: 'Rejected', zh: '提交人会看到原因' }))).toEqual([]);
+  });
+
+  test('a bottom bar word over 10 characters, counted in characters', () => {
+    const long = one({ uz: 'Buyurtmalar' }, 'nav.short.group.orders');
+    expect(navShortFits(long)).toEqual([
+      'uz nav.short.group.orders: "Buyurtmalar" is 11 characters, over 10',
+    ]);
+    // Ten Cyrillic letters are ten characters, whatever their bytes.
+    expect(navShortFits(one({ ru: 'Количество' }, 'nav.short.x'))).toEqual([]);
+    // Only the bar's short words: a page title may be longer.
+    expect(navShortFits(one({ uz: 'Buyurtmalar' }, 'nav.group.orders'))).toEqual([]);
   });
 
   test('every rule in RULES has a test in this block', () => {

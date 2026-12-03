@@ -158,9 +158,9 @@ async function visibleLabel(target: Locator): Promise<string> {
     let text = h.innerText ?? '';
     for (const hidden of h.querySelectorAll<HTMLElement>('[aria-hidden="true"], .sr-only')) {
       const t = hidden.innerText?.trim();
-      // Keep an icon that is the button's only text (+, ✓), not a count
-      // badge: the page main button is an icon circle with a badge, its
-      // words its accessible name (2026-11-14), read by byName below.
+      // Keep text that is the button's only text (+, ✓, the page main
+      // button's words, which are also its accessible name), not a count
+      // badge.
       if (t && (text.trim() !== t || /^\d+\+?$/.test(t))) text = text.replace(t, '');
     }
     const first = text

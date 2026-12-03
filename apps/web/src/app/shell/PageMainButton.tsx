@@ -7,18 +7,22 @@ import { useI18n } from '../../hooks/useI18n';
 import { announce } from '../../lib/announce';
 import { usePageMainButtonState, type PageMainButtonIcon } from '../../hooks/usePageMainButton';
 import { mainButtonInsetOf, publishMainButtonInset } from '../../lib/mainButtonInset';
-import { NAV_BADGE_COUNT_CLASS, navBadgeCountText } from '../../lib/navBadgeLook';
+import { navBadgeCountText } from '../../lib/navBadgeLook';
 import { flipDock } from './dockFlip';
 
 /**
  * In-DOM page primary action button (M3.49, 2026-05-23). Reads from the
  * module-level store written by usePageMainButton(). Renders nothing
  * when no page has registered an action. When a page sets one, the
- * button floats in the shell's dock (Shell.tsx) with the nav capsule:
- * since 2026-11-14 (owner) on the capsule's row, a circle with the
- * action's icon (`.app-dock` in styles/index.css). 2026-11-15 (owner): no
- * grey ring round it, and why it is inactive shows when it is tapped,
- * for a few seconds, not all the time.
+ * button floats in the shell's dock (Shell.tsx) over the nav capsule.
+ *
+ * 2026-12: a button with its words on it, as wide as the dock, on its own
+ * line over the capsule ("Submit order (3)", "Confirm receipt"). From
+ * 2026-11-14 it was a circle with an icon on the capsule's row, its words
+ * only an accessible name, and why it was inactive showed for a few
+ * seconds after a tap (2026-11-15). People new to a store could not tell
+ * what the circle did, so the words are back, and the reason stays on
+ * the screen while the button is inactive.
  *
  * Telegram's native MainButton is kept permanently hidden (effect
  * below) so the two don't compete for the bottom-of-screen slot.
@@ -80,31 +84,15 @@ export function PageMainButton() {
   const shown = Boolean(current?.visible);
   const interactable = !!state && state.active && !busy;
   const hint = state && !interactable && !busy ? state.inactiveHint : undefined;
-  // Owner, 2026-11-15: the reason shows when the inactive button is
-  // tapped, for HINT_MS, not all the time. Screen readers get it as the
-  // button's description throughout.
-  const [hintOpen, setHintOpen] = useState(false);
-  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    if (!hint) setHintOpen(false);
-  }, [hint]);
-  useEffect(
-    () => () => {
-      if (hintTimer.current) clearTimeout(hintTimer.current);
-    },
-    [],
-  );
-  const showHint = () => {
-    setHintOpen(true);
-    if (hintTimer.current) clearTimeout(hintTimer.current);
-    hintTimer.current = setTimeout(() => setHintOpen(false), HINT_MS);
-  };
-  const hasHint = !!hint && hintOpen;
-  // 2026-11-14: `data-main-button` on <html> tells the shell's CSS
-  // (styles/index.css) to show the capsule beside the button with icons
-  // only. Owner 2026-11-16: the dock moves to its new layout by FLIP
-  // (dockFlip.ts), not by animating widths. Before the inset measure
-  // below, which reads the new layout.
+  // 2026-12: the reason is on the screen for as long as the button is
+  // inactive, over it (it showed for a few seconds after a tap). Screen
+  // readers get it as the button's description as before.
+  // Not when it only repeats the button's words.
+  const hasHint = !!hint && hint !== state?.text;
+  // `data-main-button` on <html> says a page has a main button. Owner
+  // 2026-11-16: the dock moves to its new layout by FLIP (dockFlip.ts),
+  // not by animating sizes. Before the inset measure below, which reads
+  // the new layout.
   useLayoutEffect(() => {
     const html = document.documentElement;
     if (html.hasAttribute('data-main-button') === shown) return;
@@ -158,12 +146,11 @@ export function PageMainButton() {
   // order (aria-disabled) and points at the problem when used.
   const explains = !interactable && !busy && (!!state.onInactiveClick || !!hint);
   const Icon = MAIN_BUTTON_ICONS[state.icon] ?? IconCheck;
-  // 2026-11-14 (owner): the button floats in the dock with the nav
-  // capsule (Shell.tsx), after it in the Tab order, on the capsule's row:
-  // a circle the size of the open tab's pill, in a capsule of the nav's
-  // glass. No words on it; they are its accessible name and its title. A
-  // count rides it as a corner badge, as on the tabs. Swipes between tabs
-  // never start here: the dock is outside the pager (SwipePager.tsx).
+  // The button floats in the dock with the nav capsule (Shell.tsx), after
+  // it in the Tab order and drawn on the line over it, as wide as the
+  // dock: the action's icon, its words, and a count the words do not say
+  // already. Swipes between tabs never start here: the dock is outside
+  // the pager (SwipePager.tsx).
   return (
     <div ref={colRef} className="app-dock-action">
       {hint ? (
@@ -191,7 +178,6 @@ export function PageMainButton() {
           aria-hidden={leaving && !shown ? true : undefined}
           data-testid={leaving && !shown ? undefined : 'page-main-button'}
           aria-label={state.text}
-          title={state.text}
           disabled={(leaving && !shown) || (!interactable && !explains && !busy) || undefined}
           aria-disabled={explains || busy || undefined}
           aria-describedby={hint ? 'page-main-button-hint' : undefined}
@@ -199,10 +185,7 @@ export function PageMainButton() {
             busy
               ? undefined
               : explains
-                ? () => {
-                    if (hint) showHint();
-                    state.onInactiveClick?.();
-                  }
+                ? () => state.onInactiveClick?.()
                 : () => {
                     pressedAt.current = Date.now();
                     // UI overhaul B (2026-11-15): the page's main action.
@@ -212,7 +195,7 @@ export function PageMainButton() {
           }
           aria-busy={busy || undefined}
           className={
-            'app-main-btn press relative flex items-center justify-center rounded-full ' +
+            'app-main-btn press relative flex items-center justify-center gap-2 rounded-[var(--r-pill)] px-5 text-old-body font-semibold ' +
             (interactable
               ? 'bg-[var(--c-action)] text-[var(--c-action-fg)] active:opacity-80'
               : 'bg-[var(--c-surface-2)] text-[var(--c-fg-muted)]')
@@ -220,12 +203,26 @@ export function PageMainButton() {
         >
           {/* Review MWB-10 (V5, modern-web-guidance: progress): a busy main
                 button shows the kit spinner, here in the icon's place. */}
-          {busy ? <Spinner size={22} /> : <Icon size={24} />}
-          {state.badge ? (
+          <span aria-hidden className="inline-flex flex-none">
+            {busy ? <Spinner size={20} /> : <Icon size={20} />}
+          </span>
+          {/* One line; a name too long for a narrow phone ends in "…" and
+              is whole in the accessible name. */}
+          <span aria-hidden data-testid="page-main-button-text" className="min-w-0 truncate">
+            {state.text}
+          </span>
+          {/* A count the words do not say already ("Submit order (3)"
+              does): after them, in the button's own colours. */}
+          {state.badge && !state.text.includes(String(state.badge)) ? (
             <span
               aria-hidden
               data-testid="page-main-button-badge"
-              className={`absolute -right-1 -top-1 ${NAV_BADGE_COUNT_CLASS}`}
+              className={
+                'min-w-6 flex-none rounded-full px-1.5 text-center text-old-label font-semibold tabular-nums ' +
+                (interactable
+                  ? 'bg-[var(--c-action-fg)] text-[var(--c-action)]'
+                  : 'bg-[var(--c-fg-muted)] text-[var(--c-surface-2)]')
+              }
             >
               {navBadgeCountText(state.badge)}
             </span>
@@ -236,10 +233,7 @@ export function PageMainButton() {
   );
 }
 
-/** How long a tap on the inactive button shows why (owner, 2026-11-15). */
-export const HINT_MS = 3000;
-
-/** The circle's icon per action (usePageMainButton's `icon`). */
+/** The button's icon per action (usePageMainButton's `icon`). */
 const MAIN_BUTTON_ICONS: Record<PageMainButtonIcon, typeof IconCheck> = {
   check: IconCheck,
   send: IconSend,

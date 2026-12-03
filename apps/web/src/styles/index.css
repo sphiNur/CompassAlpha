@@ -123,13 +123,12 @@
    content (--app-nav-reserve, plus --app-main-btn-h for what the page's
    main button adds above it). */
 @layer components {
-  /* The dock (owner, 2026-11-14, "main button on the nav's row"): the
-     capsule and the page's main button (PageMainButton.tsx) float in one
-     box at the foot of the screen, on one row: the capsule on the left
-     with its icons and words, the button on the right as a circle as tall
-     as the capsule, so the two read as a pair. 8px from the screen's sides. The capsule takes
-     the rest of the row; on a 320px phone five tabs still get their 44px
-     tap (the words truncate first), so the row never stacks.
+  /* The dock: the nav capsule and the page's main button
+     (PageMainButton.tsx) float in one box at the foot of the screen.
+     2026-12: the button is a line of its own over the capsule, as wide as
+     the dock, with its words on it (from 2026-11-14 it was a circle at the
+     end of the capsule's row). A page's tool (search, view switch) stays
+     at the end of the capsule's row.
      pointer-events: only the controls take taps, not the gap between. */
   .app-dock {
     position: absolute;
@@ -142,24 +141,14 @@
     pointer-events: none;
     --app-dock-inset-x: var(--app-nav-inset-x);
     --app-dock-gap: 8px;
-    /* Owner 2026-11-16 ("ghosting when the main button comes and goes"):
-       the room the main button takes at the row's end. It changes in one
-       step; the pieces then slide from where they were (FLIP,
-       app/shell/dockFlip.ts), so no width or side is animated and no
-       frame re-lays out the row (modern-web-guidance `motion`). */
-    --app-dock-btn-slot: 0px;
-    /* The main button's and the dock tools' circle (owner, 2026-11-15):
-       the nav capsule's full height (60px at the default text size,
-       growing with it), so the row reads as one height. Spelled out from
-       --app-nav-h's value, which the shell sets to 0 when there is no nav. */
+    /* The dock tools' circle (owner, 2026-11-15): the nav capsule's full
+       height (60px at the default text size, growing with it), so the row
+       reads as one height. Spelled out from --app-nav-h's value, which the
+       shell sets to 0 when there is no nav. */
     --app-main-btn-d: max(60px, calc(46px + 0.875rem));
-  }
-  /* The row has 8px at both ends, as between the capsule and the button. */
-  [data-main-button] .app-dock[data-nav] {
-    --app-dock-inset-x: var(--app-dock-gap);
-  }
-  [data-main-button] .app-dock {
-    --app-dock-btn-slot: calc(var(--app-main-btn-d) + var(--app-dock-gap));
+    /* The main button's height: 52px at the default text size, growing
+       with it; never under the 44px tap. */
+    --app-main-btn-h-own: max(52px, calc(38px + 0.875rem));
   }
   /* A main button without the nav (one tab or none): off the home strip.
      Inside the dock, so what it adds (--app-main-btn-h) includes it. */
@@ -169,43 +158,47 @@
   .app-dock-row {
     position: relative;
     display: flex;
+    /* Two lines when a page has a main button: the button, then the
+       capsule with a page's tool at its end. */
+    flex-wrap: wrap;
     align-items: flex-end;
     justify-content: space-between;
-    /* No gap: the main button's slot carries its own (--app-dock-btn-slot),
-       so an empty slot leaves no space; a dock tool has a margin. */
+    /* No gap: a dock tool has a margin, the main button's line its own
+       space under it. */
   }
   .app-dock-row > * {
     pointer-events: auto;
   }
-  /* The button sits at the slot's start, after the gap: while the slot
-     opens or closes the button slides in from, or out to, the screen's
-     edge beside whatever is left of it, never over it. */
+  /* The main button's line: the whole width, drawn first (it comes after
+     the nav in the document, so Tab reaches the nav first). */
   .app-dock-action {
-    flex: none;
+    order: -1;
+    flex: 0 0 100%;
     display: flex;
-    justify-content: flex-start;
     box-sizing: border-box;
-    width: var(--app-dock-btn-slot);
-    padding-inline-start: var(--app-dock-gap);
-    margin-inline-start: auto;
+    min-width: 0;
   }
-  /* The circle's box. No surface of its own (owner, 2026-11-15: no grey
-     ring round the button); the circle carries the nav's shadow. */
+  .app-dock[data-nav] .app-dock-action {
+    padding-bottom: var(--app-dock-gap);
+  }
+  /* The button's box. No surface of its own (owner, 2026-11-15: no grey
+     ring round the button); the button carries the nav's shadow. */
   .app-main-capsule {
     display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
   }
-  /* The circle: at least the 44px tap (it is 60px), growing with the text. */
+  /* The button: as wide as the dock, 52px tall at the default text size
+     (at least the 44px tap), growing with the text. */
   .app-main-btn {
     box-shadow: var(--shadow-nav);
-    width: var(--app-main-btn-d);
-    height: var(--app-main-btn-d);
+    width: 100%;
     min-width: 44px;
-    min-height: 44px;
-    flex: none;
+    min-height: var(--app-main-btn-h-own);
   }
   /* Why the button is inactive, on the capsule's surface (it floats over
-     the page too), over the whole row. Shown for a few seconds when the
-     inactive button is tapped (owner, 2026-11-15), not all the time. */
+     the page too), over the button. On the screen for as long as the
+     button is inactive (2026-12; it showed for a few seconds on a tap). */
   .app-dock-hint {
     position: absolute;
     left: 0;
@@ -228,6 +221,9 @@
     display: flex;
     padding-inline: 4px;
     border-radius: var(--r-pill);
+    /* The words under the icons are sized from the capsule's width
+       (.app-nav-label). */
+    container: app-nav / inline-size;
     transition:
       opacity 120ms ease,
       transform var(--t-quick) var(--easing);
@@ -272,6 +268,70 @@
   }
   .app-nav-active {
     transform-origin: 50% 100%;
+  }
+  /* The items share the capsule evenly (here, not as utility classes,
+     which would win over the narrow-capsule rule below). */
+  .app-nav-item {
+    flex: 1 1 0;
+  }
+  /* An item's word, under its icon (2026-12: every item has one). One
+     line. 11px, or where the browser knows the capsule's width, sized so
+     that a word of 10 letters (the catalog's limit for nav.short.*) fits
+     its item: 12px with room to spare, down to 10px on a 320px phone with
+     five items; "…" only below that. The one text in the app under 13px. */
+  .app-nav-label {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    line-height: 1.2;
+    font-size: 0.6875rem;
+  }
+  @supports (font-size: 1cqi) {
+    .app-nav-label {
+      font-size: clamp(0.625rem, calc(100cqi / var(--app-nav-items, 5) / 5.8), 0.75rem);
+    }
+  }
+  /* Too narrow for every word (under 50px an item: a 320px phone with
+     five items and a page's tool on the row, where each item is its 44px
+     tap and no wider): the open item keeps its word, whole (it may reach
+     a few px over its neighbours, which are icons then, as all the
+     others were before 2026-12). Their names stay their accessible names. */
+  @container app-nav (max-width: 149px) {
+    .app-nav[data-items='3'] .app-nav-item:not([aria-current]) .app-nav-label {
+      display: none;
+    }
+    .app-nav[data-items='3'] .app-nav-item[aria-current] .app-nav-label {
+      overflow: visible;
+      max-width: none;
+    }
+  }
+  @container app-nav (max-width: 199px) {
+    .app-nav[data-items='4'] .app-nav-item:not([aria-current]) .app-nav-label {
+      display: none;
+    }
+    .app-nav[data-items='4'] .app-nav-item[aria-current] .app-nav-label {
+      overflow: visible;
+      max-width: none;
+    }
+  }
+  @container app-nav (max-width: 249px) {
+    .app-nav[data-items='5'] .app-nav-item:not([aria-current]) .app-nav-label {
+      display: none;
+    }
+    .app-nav[data-items='5'] .app-nav-item[aria-current] .app-nav-label {
+      overflow: visible;
+      max-width: none;
+    }
+  }
+  @container app-nav (max-width: 299px) {
+    .app-nav[data-items='6'] .app-nav-item:not([aria-current]) .app-nav-label {
+      display: none;
+    }
+    .app-nav[data-items='6'] .app-nav-item[aria-current] .app-nav-label {
+      overflow: visible;
+      max-width: none;
+    }
   }
   /* <main>, the one scroller: room under the last content for the
      capsule, and for focus moved there by keyboard. With a main button,

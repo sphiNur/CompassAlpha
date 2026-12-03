@@ -41,7 +41,7 @@ export function MorePage() {
               <li>
                 <button
                   type="button"
-                  data-testid="open-settings"
+                  data-testid="more-settings"
                   aria-haspopup="dialog"
                   onClick={onOpenSettings}
                   className="press flex min-h-12 w-full items-center gap-3 px-4 text-left text-old-h3 text-[var(--c-fg)]"

@@ -10,12 +10,15 @@
  * styles/index.css); on a page with a main button it shares a row with it
  * (Shell.tsx's dock). Owner 2026-11-17: up to five tabs + More
  * (navLayout.ts); More is a page (MorePage.tsx) with the tabs the bar has
- * no room for, Settings in a browser, and Admin. The items keep their
- * places; only the open one shows its word, on its pill, the others are
- * icons, and a switch slides them to their new places (FLIP, translate
- * only).
+ * no room for, Settings in a browser, and Admin.
+ *
+ * 2026-12: every item shows its word under its icon, and the items share
+ * the capsule evenly. From 2026-11-17 only the open item showed its word;
+ * someone new to a store had four unlabelled icons to try. The words are
+ * the short ones (`nav.short.*`, at most 10 characters: a catalog lint),
+ * sized to the item's width (.app-nav-label in styles/index.css).
  */
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, type CSSProperties, type ReactNode } from 'react';
 import { IconMore } from '@compass/ui';
 import { useNavigationBlocked } from '../../hooks/useAppMutating';
 import { useI18n } from '../../hooks/useI18n';
@@ -27,8 +30,6 @@ import { trpc } from '../../lib/trpc';
 import { useAuthStore } from '../../stores/authStore';
 import type { Tab } from '../../stores/navStore';
 import { NAV_BADGE_COUNT_CLASS, navBadgeCountText } from '../../lib/navBadgeLook';
-import { prefersReducedMotion } from '../../lib/reducedMotion';
-import { DOCK_FLIP_MS } from './dockFlip';
 import type { NavLayout } from './navLayout';
 import { groupBadge } from './tabGroups';
 import type { TabDef } from './tabs';
@@ -122,43 +123,6 @@ export function useNavBadges(tabs: readonly TabDef[]) {
   return badges;
 }
 
-const EASE = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
-
-/**
- * Owner 2026-11-17: when the open tab changes, the items widen or narrow
- * (only the open one shows its word); each slides from where it was
- * instead of jumping. The places are read while rendering the new tab
- * (the DOM still shows the old one) and the slide starts after commit.
- */
-function useItemSlide(navRef: RefObject<HTMLElement | null>, tab: Tab) {
-  const shownTab = useRef(tab);
-  const before = useRef<Map<string, number> | null>(null);
-  if (shownTab.current !== tab && before.current === null && navRef.current) {
-    const map = new Map<string, number>();
-    navRef.current.querySelectorAll<HTMLElement>('.app-nav-item').forEach((el) => {
-      map.set(el.dataset.testid ?? '', el.getBoundingClientRect().left);
-    });
-    before.current = map;
-  }
-  useLayoutEffect(() => {
-    const was = before.current;
-    before.current = null;
-    shownTab.current = tab;
-    const nav = navRef.current;
-    if (!was || !nav || typeof nav.animate !== 'function' || prefersReducedMotion()) return;
-    nav.querySelectorAll<HTMLElement>('.app-nav-item').forEach((el) => {
-      const from = was.get(el.dataset.testid ?? '');
-      if (from === undefined) return;
-      const dx = from - el.getBoundingClientRect().left;
-      if (Math.abs(dx) < 0.5) return;
-      el.animate([{ translate: `${dx}px 0` }, { translate: '0 0' }], {
-        duration: DOCK_FLIP_MS,
-        easing: EASE,
-      });
-    });
-  }, [tab, navRef]);
-}
-
 /**
  * M3.50 (2026-05-23): the nav goes grey and inert while a write that
  * swaps the session is in flight (F3 2026-10-30, useNavigationBlocked),
@@ -169,8 +133,6 @@ function TabBar({ layout, tab, onSelect }: BottomNavProps) {
   const busy = useNavigationBlocked();
   const { bar, more, admin, morePage } = layout;
   const badges = useNavBadges(admin ? [...bar, ...more, admin] : [...bar, ...more]);
-  const navRef = useRef<HTMLElement | null>(null);
-  useItemSlide(navRef, tab);
   // A tab opened from the More page: the More item stands for it.
   const current = more.find((t) => t.key === tab);
   const moreActive = tab === 'more' || !!current;
@@ -196,15 +158,21 @@ function TabBar({ layout, tab, onSelect }: BottomNavProps) {
     : i18n.t('nav.moreAria');
   const moreShort = i18n.t(current ? current.shortKey : 'nav.short.more');
   const moreName = startWithWord(moreShort, moreLabel);
+  const itemCount = bar.length + (morePage ? 1 : 0);
   return (
     <nav
-      ref={navRef}
       data-testid="primary-nav"
       className="app-nav"
-      style={{
-        pointerEvents: busy ? 'none' : undefined,
-        opacity: busy ? 0.5 : undefined,
-      }}
+      style={
+        {
+          pointerEvents: busy ? 'none' : undefined,
+          opacity: busy ? 0.5 : undefined,
+          // How many items share the capsule: the words are sized to fit
+          // one item's width (.app-nav-label).
+          '--app-nav-items': itemCount,
+        } as CSSProperties
+      }
+      data-items={itemCount}
       aria-label={i18n.t('nav.primaryAriaLabel')}
       aria-busy={busy || undefined}
     >
@@ -219,8 +187,8 @@ function TabBar({ layout, tab, onSelect }: BottomNavProps) {
             active={tab === t.key}
             Icon={t.Icon}
             short={short}
-            // Review MWC-03: always named; the icon is aria-hidden and only
-            // the open item shows its word.
+            // Review MWC-03: always named: the full name, which starts with
+            // the short word the item shows (startWithWord).
             ariaLabel={badgeText(t, name) ?? name}
             badge={<NavBadgeMark tabKey={t.key} badge={badges[t.key]} />}
             disabled={busy}
@@ -256,9 +224,10 @@ interface NavItemProps {
 }
 
 /**
- * One item of the capsule. Owner 2026-11-17: the open one is a pill with
- * its icon and word side by side; the others are icons, sharing the rest
- * of the capsule. WALK-03: every item is the capsule's height and at
+ * One item of the capsule: its icon over its word (2026-12; from
+ * 2026-11-17 only the open item had a word, beside its icon). The open
+ * one is in the action colour on a tinted pill. The items share the
+ * capsule evenly. WALK-03: every item is the capsule's height and at
  * least 44 px wide.
  */
 function NavItem({
@@ -280,10 +249,8 @@ function NavItem({
       onClick={onClick}
       disabled={disabled}
       className={
-        'app-nav-item press relative flex min-w-11 items-center justify-center ' +
-        (active
-          ? 'max-w-[45%] flex-none gap-1.5 px-3 text-[var(--c-action)]'
-          : 'flex-1 px-0.5 text-[var(--c-fg-muted)]')
+        'app-nav-item press relative flex min-w-11 flex-col items-center justify-center gap-0.5 ' +
+        (active ? 'text-[var(--c-action)]' : 'text-[var(--c-fg-muted)]')
       }
     >
       {active ? (
@@ -296,11 +263,9 @@ function NavItem({
         <Icon size={22} />
         {badge}
       </span>
-      {active ? (
-        <span className="app-nav-label relative min-w-0 truncate text-old-label font-semibold leading-tight">
-          {short}
-        </span>
-      ) : null}
+      {/* One weight for every item: a bolder open word is wider, and at
+          ten letters it left its pill. Colour and the pill say "open". */}
+      <span className="app-nav-label relative font-medium">{short}</span>
     </button>
   );
 }
