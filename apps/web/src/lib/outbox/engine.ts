@@ -43,6 +43,7 @@ import {
   type PendingWrite,
 } from './policy';
 import type { ReplayedInput, ReplayedProcedure } from './replayHandlers';
+import { usage } from '../usage';
 
 /** Sends one queued entry; rejects with the server's or the network's error. */
 export type ReplayFn = (entry: OutboxEntry) => Promise<void>;
@@ -471,6 +472,9 @@ export async function enqueueWrite<P extends ReplayedProcedure>(
     idempotencyKey,
     ...ownerStamp(),
   });
+  // Never throws (lib/usage.ts): the entry is stored, and what follows
+  // announces and sends it.
+  usage().write(procedure, 'queued', 0);
   notifyOutboxChanged();
   void flushOutbox();
   return clientSeq;
