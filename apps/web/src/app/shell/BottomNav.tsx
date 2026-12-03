@@ -20,7 +20,8 @@ import { IconMore } from '@compass/ui';
 import { useNavigationBlocked } from '../../hooks/useAppMutating';
 import { useI18n } from '../../hooks/useI18n';
 import { pollWhenOffline, useRealtimeLive } from '../../hooks/useRealtime';
-import { useStoreContext } from '../../hooks/useStoreContext';
+import { useApprovalStoreFilter, useStoreContext } from '../../hooks/useStoreContext';
+import { isOneStore } from '../../lib/approvalScope';
 import { navBadges, type NavBadge } from '../../lib/navBadges';
 import { trpc } from '../../lib/trpc';
 import { useAuthStore } from '../../stores/authStore';
@@ -88,10 +89,28 @@ export function useNavBadges(tabs: readonly TabDef[]) {
       retry: false,
     },
   );
+  // Orders to review are counted over every store the person approves for
+  // (lib/approvalScope.ts), not the store picked: the badge stayed off
+  // while other stores' orders waited. The Approval page asks the same.
+  const approvalFilter = useApprovalStoreFilter();
+  const approveEverywhere =
+    storeCtx.kind === 'specific' && approvalFilter !== null && !isOneStore(approvalFilter);
+  const approveCountsQuery = trpc.nav.counts.useQuery(
+    {},
+    {
+      enabled: !!session && approveEverywhere,
+      refetchInterval: pollWhenOffline(60_000, realtimeLive),
+      retry: false,
+    },
+  );
+  const counts =
+    approveEverywhere && navCountsQuery.data && approveCountsQuery.data
+      ? { ...navCountsQuery.data, approve: approveCountsQuery.data.approve }
+      : navCountsQuery.data;
   // Owner 2026-11-23: an entry for a group (tabGroups.ts) shows what waits
   // in any of its members.
   const badges = navBadges(
-    navCountsQuery.data,
+    counts,
     tabs.flatMap((t) => [t.key, ...(t.members ?? [])]),
   );
   for (const t of tabs) {
