@@ -508,6 +508,8 @@ export async function stubAppReads(context: BrowserContext): Promise<void> {
     supplierBySku: {},
     lastPurchasePriceBySku: {},
     perStoreBudgets: [],
+    usualPaymentByStoreSku: {},
+    estimate: { cash: '0.00', transfer: '0.00', total: '0.00', unpricedProducts: 0 },
     sessionNotesByStore: {},
     sessionExtrasByStore: {},
     total: 0,

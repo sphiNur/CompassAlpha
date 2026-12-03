@@ -290,6 +290,26 @@ export async function loadSkuUsualPayment(
 }
 
 /**
+ * How each (store, product) line of a plan was last paid, keyed
+ * `${storeId}:${skuId}`: the store's own last purchase, else anyone's.
+ * A product never bought has no entry; an estimate counts it as cash,
+ * which is what a purchase is recorded as unless the purchaser says
+ * otherwise.
+ */
+export function usualPaymentByStoreSku(
+  usual: SkuUsualPayment,
+  lines: Iterable<{ storeId: string; skuId: string }>,
+): Record<string, PaymentMethod> {
+  const out: Record<string, PaymentMethod> = {};
+  for (const line of lines) {
+    const key = `${line.storeId}:${line.skuId}`;
+    const method = usual.byStoreSku.get(key) ?? usual.bySku.get(line.skuId);
+    if (method) out[key] = method;
+  }
+  return out;
+}
+
+/**
  * What an order should cost, for the server's surfaces (approval cards,
  * today's batches). The rule is `estimateOrder` in @compass/contracts,
  * which the web's review sheet and approval detail run too (ORD-01), at

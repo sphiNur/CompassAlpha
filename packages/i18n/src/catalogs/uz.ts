@@ -1392,7 +1392,10 @@ export const uz = {
   'run.view.perCategory': 'Kategoriya boʻyicha',
   'run.view.uncategorized': 'Kategoriyasiz',
   'run.preview.estimateTitle': 'Taxminiy hisob',
-  'run.preview.coverage': 'Narxi bor {known}/{total} · kamida {money}',
+  'run.preview.cashAbout': 'Naqd taxminan {money}',
+  'run.preview.transferAbout': 'Oʻtkazma taxminan {money}',
+  'run.preview.estimateBasis':
+    'Taxminiy hisob: har bir mahsulot oxirgi narxi va oxirgi toʻlov usuli boʻyicha. Transport va bozor yigʻimlari kirmagan.',
   'run.preview.noSupplierCount': 'Rastasiz: {n}',
   'run.preview.filterMatch': '{total} tadan {n} ta',
   'run.share.line': '{name}: {qty}',
