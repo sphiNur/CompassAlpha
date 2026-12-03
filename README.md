@@ -62,8 +62,9 @@ packages/
 
 infra/
 ├── compose/     docker-compose.dev.yml（只给本地开发；生产不用容器）
-├── systemd/     compass-api / compass-worker / 隧道与源站发布的单元
+├── systemd/     compass-api / compass-worker / 隧道与源站发布的单元，以及失败通知的单元
 ├── backup/      pg_dump 夜间备份 + 还原脚本（见 docs/RUNBOOK.md）
+├── alert/       compass-alert.sh：服务器自己出问题时发到负责人的 Telegram
 ├── cloudflare/  边缘 Worker（app-proxy）与 Telegram 中转（tg-relay）
 ├── tunnel/      compass-origin-watch.sh：把隧道地址发布给 Worker
 └── deploy/      生产服务器的主机密钥（部署时校验）

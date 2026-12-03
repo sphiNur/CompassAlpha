@@ -1,0 +1,100 @@
+# Is the app up, seen from outside the server?
+#
+# Every 15 minutes this asks the public URL for /health/ready (one round
+# trip to the database behind the Worker, the tunnel and nginx). When the
+# answer changes from up to down, or back, it writes to the alert chat.
+# A run that finds the app down fails, so GitHub's own notice of a failed
+# workflow reaches the repository's owner without any setting here.
+#
+# Settings (repository → Settings → Secrets and variables → Actions):
+#   variable PROBE_BASE_URL            the public URL; without it the job is skipped
+#   secret   ALERT_TELEGRAM_BOT_TOKEN  optional: a bot that may write to the chat
+#   secret   ALERT_TELEGRAM_CHAT_ID    optional: the chat's numeric id
+#
+# What it cannot do: GitHub starts scheduled runs late under load, by
+# minutes, sometimes by more, and stops scheduling in a repository with
+# no activity for 60 days. It is a floor, not a pager. The logs of a
+# public repository are public: the steps print status codes, nothing
+# of what the app answered.
+name: probe
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: probe
+  cancel-in-progress: false
+
+jobs:
+  ready:
+    name: the app answers from outside
+    if: ${{ vars.PROBE_BASE_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask /health/ready, three times before calling it down
+        id: probe
+        env:
+          BASE: ${{ vars.PROBE_BASE_URL }}
+        run: |
+          for attempt in 1 2 3; do
+            code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 "${BASE%/}/health/ready" || true)
+            echo "attempt $attempt: HTTP ${code:-none}"
+            if [ "$code" = "200" ]; then
+              echo "up=1" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "up=0" >> "$GITHUB_OUTPUT"
+
+      - name: What the run before this one found
+        id: before
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          # The newest finished run of this workflow that is not this one.
+          # Any answer but "failure" counts as up, a first run included.
+          before=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow probe.yml --status completed --limit 5 \
+            --json databaseId,conclusion \
+            --jq "[.[] | select(.databaseId != ($RUN_ID | tonumber))][0].conclusion // \"success\"" || echo success)
+          echo "the run before: $before"
+          echo "conclusion=$before" >> "$GITHUB_OUTPUT"
+
+      - name: Write to the alert chat when the answer changed
+        if: >-
+          (steps.probe.outputs.up == '0' && steps.before.outputs.conclusion != 'failure') ||
+          (steps.probe.outputs.up == '1' && steps.before.outputs.conclusion == 'failure')
+        env:
+          TOKEN: ${{ secrets.ALERT_TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.ALERT_TELEGRAM_CHAT_ID }}
+          UP: ${{ steps.probe.outputs.up }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$CHAT" ]; then
+            echo "::notice::no alert chat is set (ALERT_TELEGRAM_BOT_TOKEN, ALERT_TELEGRAM_CHAT_ID): nothing written"
+            exit 0
+          fi
+          if [ "$UP" = "1" ]; then
+            text="CompassAlpha answers again (/health/ready, seen from outside)."
+          else
+            text="CompassAlpha does not answer: /health/ready failed three times from outside the server. $RUN_URL"
+          fi
+          # The token is in the URL: on standard input, not in the run's command line.
+          printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$TOKEN" |
+            curl --config - --silent --show-error --fail --max-time 20 --output /dev/null \
+              --data-urlencode "chat_id=$CHAT" --data-urlencode "text=$text" ||
+            echo "::warning::the alert chat could not be written to"
+
+      - name: Fail the run while the app is down
+        if: steps.probe.outputs.up == '0'
+        run: |
+          echo "::error::/health/ready did not answer 200 in three attempts"
+          exit 1
