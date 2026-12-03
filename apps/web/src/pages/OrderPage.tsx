@@ -319,8 +319,8 @@ export function OrderPage() {
         ? !finishingEdit && selectedCount > 0
         : selectedCount > 0 && !submit.isPending && !sessionBlocked,
       inactiveHint: editingSent && selectedCount === 0 ? i18n.t('order.editSent.empty') : undefined,
-      // 2026-11-14 (owner): a circle on the nav's row; the count of
-      // chosen items is its badge, the text its name.
+      // The count of chosen items goes with the action: the button shows
+      // it where its words do not already say it.
       icon: editingSent ? 'check' : 'send',
       badge: editingSent ? undefined : selectedCount,
     },
