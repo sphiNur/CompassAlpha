@@ -60,3 +60,20 @@ export function trustedClientIp(header: HeaderReader, proxyKey: string | undefin
   }
   return asIp(header('cf-connecting-ip'));
 }
+
+/**
+ * The client address written to records and logs (login records,
+ * `auth.refresh_tokens.ip`; warnings). Before 2026-12 these took
+ * `cf-connecting-ip ?? x-forwarded-for`, which on the tunnel hop names the
+ * Worker, so every row held the same address. Now the address the rate
+ * limiter trusts comes first; without one (no proxy key configured, or a
+ * request that skipped the Worker) the raw headers are kept as before,
+ * clipped to the 64 characters the columns hold. Not for decisions: use
+ * `trustedClientIp` for those.
+ */
+export function recordedClientIp(header: HeaderReader, proxyKey: string | undefined): string | null {
+  const trusted = trustedClientIp(header, proxyKey);
+  if (trusted) return trusted;
+  const raw = (header('cf-connecting-ip') ?? header('x-forwarded-for'))?.trim();
+  return raw ? raw.slice(0, 64) : null;
+}
