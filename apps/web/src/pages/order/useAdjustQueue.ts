@@ -22,7 +22,18 @@ import { isLockedStatus } from './batchStatus';
  */
 const DEBOUNCE_MS = 200;
 
-type PendingPayload = { storeId: string; skuId: string; qty: string };
+type PendingPayload = {
+  storeId: string;
+  skuId: string;
+  qty: string;
+  /**
+   * Set while a sent order is changed in place (useBatchView.editingSent):
+   * the write names that order and its owner's own line. Without them the
+   * server writes to the open draft, or starts one.
+   */
+  sessionId?: string;
+  targetMemberId?: string;
+};
 
 /**
  * Recompute aggregate totals[] from items[]. Used by the optimistic
@@ -38,6 +49,7 @@ export function useAdjustQueue({
   memberId,
   orgTimeZone,
   newBatchRef,
+  editSentRef,
   sendQueued,
 }: {
   /** The signed-in member: a tap edits their own line. */
@@ -46,6 +58,8 @@ export function useAdjustQueue({
   orgTimeZone: string | undefined;
   /** CA-24: true while a new batch is being started (useBatchView). */
   newBatchRef: MutableRefObject<boolean>;
+  /** The sent order being changed in place, or null (useBatchView). */
+  editSentRef: MutableRefObject<string | null>;
   sendQueued: ReturnType<typeof useOfflineQueue>['sendQueued'];
 }) {
   const utils = trpc.useUtils();
@@ -372,7 +386,13 @@ export function useAdjustQueue({
 
       // Step 2: debounce + serialize the server mutation.
       const key = `${storeId}:${skuId}`;
-      pendingPayloads.current.set(key, { storeId, skuId, qty });
+      const sentId = editSentRef.current;
+      pendingPayloads.current.set(key, {
+        storeId,
+        skuId,
+        qty,
+        ...(sentId && myMember ? { sessionId: sentId, targetMemberId: myMember } : {}),
+      });
       const existing = pendingTimers.current.get(key);
       if (existing) clearTimeout(existing);
       const timer = setTimeout(() => {
@@ -386,7 +406,7 @@ export function useAdjustQueue({
       }, DEBOUNCE_MS);
       pendingTimers.current.set(key, timer);
     },
-    [flushOne, orgTimeZone, memberId, utils.order.todaySession, newBatchRef],
+    [flushOne, orgTimeZone, memberId, utils.order.todaySession, newBatchRef, editSentRef],
   );
 
   return { handleQtyChange, flushAllPendingAdjusts, serializeOnStore };

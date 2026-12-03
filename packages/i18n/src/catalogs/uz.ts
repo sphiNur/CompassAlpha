@@ -1152,6 +1152,16 @@ export const uz = {
     'Avval joriy qoralamani yuboring yoki tozalang, keyin bu partiyani tahrirlash yoki qaytarib olish uchun qayting.',
   'order.receipt.submittedItems': 'Siz yuborgan mahsulotlar',
   'order.withdraw': 'Qaytarib olish',
+  'order.editSent.action': 'Qoʻshish yoki oʻzgartirish',
+  'order.editSent.hint':
+    'Hali hech kim tekshirishni boshlamagan. Buyurtmani qaytarib olmasdan oʻzgartirish mumkin.',
+  'order.editSent.banner.title': 'Yuborilgan buyurtma oʻzgartirilmoqda',
+  'order.editSent.banner.body':
+    'Har bir oʻzgarish darhol saqlanadi. Tekshiruvchi tekshirishni boshlagach, buyurtmani bu yerda oʻzgartirib boʻlmaydi.',
+  'order.editSent.done': 'Tayyor',
+  'order.editSent.closed':
+    'Tekshiruvchi tekshirishni boshladi, buyurtmani endi oʻzgartirib boʻlmaydi.',
+  'order.editSent.empty': 'Yuborilgan buyurtmada kamida bitta mahsulot qolishi kerak.',
   'order.toast.submitted': 'Buyurtma yuborildi ✓',
   'order.toast.submitFailedNetwork':
     'Internet yoʻq — buyurtma yuborilmadi. Internet qaytgach, «Buyurtmani yuborish»ni yana bosing.',
@@ -1298,6 +1308,8 @@ export const uz = {
     'Sizda buyurtmalarni arxivlash ruxsati yoʻq. Kerak boʻlsa, doʻkon boshqaruvchisidan ruxsat soʻrang.',
   'order.errors.cannotEditOthersLine': 'Boshqa odam qoʻshgan mahsulotni tahrirlab boʻlmaydi.',
   'order.errors.emptyOrder': 'Yuborishdan oldin kamida bitta mahsulot qoʻshing.',
+  'order.errors.sentOrderEmpty':
+    'Yuborilgan buyurtmada kamida bitta mahsulot qolishi kerak. Hech narsa kerak boʻlmasa, buyurtmani qaytarib oling.',
   'order.errors.cannotClaim':
     'Sizda buyurtmalarni tekshirish ruxsati yoʻq. Kerak boʻlsa, doʻkon boshqaruvchisidan ruxsat soʻrang.',
   // M3.37 (2026-05-19, Wave2 #5)

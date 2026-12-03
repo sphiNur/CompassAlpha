@@ -63,6 +63,60 @@ describe('submittedSnapshot', () => {
     expect(snap?.totals.get('apple')).toBe('2');
   });
 
+  test('the sender’s own changes before review are part of what was submitted', () => {
+    const snap = submittedSnapshot(
+      's1',
+      stream(
+        start,
+        adj('apple', '3', 'a'),
+        ['Submitted', { itemCount: 1, byMemberId: 'a' }],
+        adj('apple', '4', 'a'),
+        adj('pear', '2', 'a'),
+        ['SessionExtrasSet', { extras: [{ name: 'Ice', qty: '1', unit: 'pcs' }], byMemberId: 'a' }],
+      ),
+    );
+    expect(snap?.seq).toBe(6);
+    expect([...snap!.totals]).toEqual([
+      ['apple', '4'],
+      ['pear', '2'],
+    ]);
+    expect(snap?.extras).toEqual([{ name: 'Ice', qty: '1', unit: 'pcs' }]);
+  });
+
+  test('once a reviewer has picked the order up, later changes are review edits', () => {
+    const snap = submittedSnapshot(
+      's1',
+      stream(
+        start,
+        adj('apple', '3', 'a'),
+        ['Submitted', { itemCount: 1, byMemberId: 'a' }],
+        adj('apple', '4', 'a'),
+        ['Claimed', { byMemberId: 'mgr' }],
+        adj('apple', '2', 'mgr', 'a'),
+        ['ClaimReleased', { byMemberId: 'mgr', reason: 'manual' }],
+        // The claim is gone and the sender changes it again: the review's
+        // change stays visible against what was sent.
+        adj('apple', '5', 'a'),
+      ),
+    );
+    expect(snap?.seq).toBe(4);
+    expect(snap?.totals.get('apple')).toBe('4');
+  });
+
+  test('a sender who reviews their own order: changes after picking it up are review edits', () => {
+    const snap = submittedSnapshot(
+      's1',
+      stream(
+        start,
+        adj('apple', '3', 'a'),
+        ['Submitted', { itemCount: 1, byMemberId: 'a' }],
+        ['Claimed', { byMemberId: 'a' }],
+        adj('apple', '1', 'a'),
+      ),
+    );
+    expect(snap?.totals.get('apple')).toBe('3');
+  });
+
   test('null for a draft, or a stream with a gap', () => {
     expect(submittedSnapshot('s1', stream(start, adj('apple', '1', 'a')))).toBeNull();
     const gap = stream(start, adj('apple', '1', 'a'), ['Submitted', { itemCount: 1, byMemberId: 'a' }]);
