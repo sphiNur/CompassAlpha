@@ -1632,6 +1632,8 @@ export const en = {
   'run.action.addItem.reasonPlaceholder': 'e.g. Chef call-in / Market deal / Stall freebie',
   'run.action.addItem.save': 'Save addition',
   'run.label.addedByPurchaser': 'Added by purchaser mid-run',
+  'run.label.orderedQty': 'ordered {qty}',
+  'run.label.boughtOverOrder': 'More than ordered',
   'run.confirm.finish.addedCount':
     '{n, plural, one {# item} other {# items}} added beyond the original order',
   'run.toast.itemAdded': 'Item added to the run',
@@ -1668,6 +1670,11 @@ export const en = {
     '{n, plural, one {# item was} other {# items were}} received with a problem; about {amount} {currency} was not received. Store bills still charge the split quantities.',
   'run.confirm.finish.receiptIssueLine': '{sku} · {store}: received {received}/{qty}',
   'run.confirm.finish.receiptIssuesMore': '…and {n} more',
+  'run.confirm.finish.overbought':
+    '{n, plural, one {# item was} other {# items were}} bought over the order, about {amount} {currency} more. The extra was not approved by anyone.',
+  'run.confirm.finish.overboughtCount':
+    '{n, plural, one {# item was} other {# items were}} bought over the order. The extra was not approved by anyone.',
+  'run.confirm.finish.overboughtLine': '{sku}: ordered {ordered}, bought {bought}',
   'run.errors.expenseIdTaken':
     'This expense is already recorded on another run. Add it again as a new expense.',
   'run.errors.expenseLabelRequired': 'A description is required.',

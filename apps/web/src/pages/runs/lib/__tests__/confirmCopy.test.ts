@@ -244,6 +244,7 @@ describe('confirmCopyFor', () => {
       notes: [],
       stores: [],
       receipt: null,
+      overbought: null,
     });
   });
 
@@ -290,6 +291,73 @@ describe('confirmCopyFor', () => {
       more: null,
     });
     expect(summary?.notes).toEqual([]);
+  });
+
+  test('the finish sheet lists what was bought over the order, the most expensive first', () => {
+    const { summary } = copy(
+      'finish',
+      run({
+        items: [
+          // 10.3 kg for 5 ordered at 60 000: 318 000 over.
+          item('beef', { plannedQty: '5', purchasedQty: '10.3', unitPrice: '60000' }),
+          // 3 for 2 ordered at 100 000: 100 000 over.
+          item('oil', { plannedQty: '2', purchasedQty: '3', unitPrice: '100000' }),
+          // Over by quantity, but what is over costs little: not listed.
+          item('salt', { plannedQty: '1', purchasedQty: '2', unitPrice: '5000' }),
+          // Added by the purchaser: no order to be over.
+          item('bread', {
+            plannedQty: '0',
+            purchasedQty: '9',
+            unitPrice: '90000',
+            addedByPurchaser: true,
+          }),
+          item('rice', { plannedQty: '4', purchasedQty: '4', unitPrice: '20000' }),
+        ],
+        splits: [
+          split('beef', 'A', '10.3'),
+          split('oil', 'A', '3'),
+          split('salt', 'A', '2'),
+          split('bread', 'A', '9'),
+          split('rice', 'A', '4'),
+        ],
+      }),
+    );
+    expect(summary?.overbought).toEqual({
+      summary: 'run.confirm.finish.overbought {"n":2,"amount":"418,000","currency":"UZS"}',
+      lines: [
+        'run.confirm.finish.overboughtLine {"sku":"sku:beef","ordered":"5","bought":"10.3"}',
+        'run.confirm.finish.overboughtLine {"sku":"sku:oil","ordered":"2","bought":"3"}',
+      ],
+      more: null,
+    });
+  });
+
+  test('more rows over the order than the sheet lists are counted', () => {
+    const skus = Array.from({ length: 10 }, (_, i) => `sku${i}`);
+    const { summary } = copy(
+      'finish',
+      run({
+        items: skus.map((sku, i) =>
+          item(sku, { plannedQty: '1', purchasedQty: '3', unitPrice: String(100_000 + i) }),
+        ),
+        splits: skus.map((sku) => split(sku, 'A', '3')),
+      }),
+    );
+    expect(summary?.overbought?.lines).toHaveLength(8);
+    // The most expensive first.
+    expect(summary?.overbought?.lines[0]).toContain('"sku":"sku:sku9"');
+    expect(summary?.overbought?.more).toBe('run.confirm.finish.receiptIssuesMore {"n":2}');
+  });
+
+  test('a correction lists nothing bought over the order: the finish did', () => {
+    const { summary } = copy(
+      'refinalize',
+      run({
+        items: [item('beef', { plannedQty: '5', purchasedQty: '10.3', unitPrice: '60000' })],
+        splits: [split('beef', 'A', '10.3')],
+      }),
+    );
+    expect(summary?.overbought).toBeNull();
   });
 
   test("the finish sheet: expenses are the total's second part, said once", () => {
@@ -381,6 +449,7 @@ describe('confirmCopyFor', () => {
       notes: [],
       stores: [],
       receipt: null,
+      overbought: null,
     });
   });
 });
