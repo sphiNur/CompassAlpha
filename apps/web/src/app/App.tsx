@@ -7,6 +7,7 @@ import { CLIENT_LOG_BATCH_MAX, CLIENT_LOG_BATCH_MAX_BYTES } from '@compass/contr
 import { trpc, buildTrpcClient, sendClientLogs } from '../lib/trpc';
 import { runningBuildId } from '../lib/build';
 import { reportLastReload } from '../lib/reload';
+import { startUsage } from '../lib/usage';
 import {
   cacheOwner,
   clearPersistedQueries,
@@ -43,6 +44,7 @@ if (compassWindow && !compassWindow.__compassLoggerBooted) {
   // never reached system.log and the debug page's server tab was empty.
   logger.setTransport(sendClientLogs);
   reportLastReload();
+  startUsage();
 
   window.addEventListener('error', (e) => {
     try {

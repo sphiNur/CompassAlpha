@@ -13,7 +13,7 @@ import { PageErrorBoundary } from './PageErrorBoundary';
 import { BottomNav, showsNav, useNavBadges } from './shell/BottomNav';
 import { GroupSwitch } from './shell/GroupSwitch';
 import { entryKeyFor, groupEntries, memberToOpen, membersAround } from './shell/tabGroups';
-import type { Tab } from '../stores/navStore';
+import { useNavStore, type Tab } from '../stores/navStore';
 import { MoreNavContext } from './shell/moreNav';
 import { LiveAnnouncer } from './shell/LiveAnnouncer';
 import { navLayout } from './shell/navLayout';
@@ -28,6 +28,7 @@ import { SwipePager } from './shell/SwipePager';
 import { MORE_TAB, shellTabs, TABS_WITH_OWN_H1 } from './shell/tabs';
 import { TopVeil, topInset } from './shell/TopBar';
 import { isInTelegram } from '../lib/telegram';
+import { usage } from '../lib/usage';
 import { usePagePrefetch } from './shell/usePagePrefetch';
 import { useShellTab } from './shell/useShellTab';
 
@@ -82,6 +83,12 @@ function ShellInner() {
     ...(layout.morePage ? [MORE_TAB] : []),
   ];
   const { tab, selectTab, changeTab, mainRef, saveScroll } = useShellTab(visible);
+  // Which page is on screen, for the usage events (lib/usage.ts); an
+  // admin page is named with its section.
+  const adminSection = useNavStore((s) => s.adminSection);
+  useEffect(() => {
+    usage().openPage(tab === 'admin' || tab === 'more' ? `${tab}:${adminSection}` : tab);
+  }, [tab, adminSection]);
   // The bar's item for the open tab, and the group it is open in.
   const navTab = entryKeyFor(tab, entries);
   const groupMembers = membersAround(tab, entries);
