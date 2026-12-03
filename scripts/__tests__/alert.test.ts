@@ -19,6 +19,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { OPTIONAL_UNITS, unitsScript } from '../lib/deployRemote';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const SCRIPT = join(ROOT, 'infra/alert/compass-alert.sh');
@@ -205,9 +206,11 @@ describe('the units that call it', () => {
   });
 
   test('a deploy installs the alert unit with the others', () => {
-    const deploy = readFileSync(join(ROOT, 'scripts/deploy.ts'), 'utf8');
-    expect(deploy).toContain(
-      "sudo cp '${APP_DIR}/infra/systemd/compass-alert@.service' '/etc/systemd/system/compass-alert@.service'",
+    // What the script does with it, and for a release that has no such
+    // file, is run in deployRemote.test.ts.
+    expect(OPTIONAL_UNITS).toContain('compass-alert@.service');
+    expect(unitsScript()).toContain(
+      "sudo cp '/home/ubuntu/compass-alpha/infra/systemd/compass-alert@.service' '/etc/systemd/system/compass-alert@.service'",
     );
   });
 });

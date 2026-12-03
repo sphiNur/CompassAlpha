@@ -136,6 +136,7 @@ import {
   stageTarScript,
   toolchainProblems,
   toolchainScript,
+  unitsScript,
   workerSettingsScript,
 } from './lib/deployRemote';
 import { UNIT_TEST_DIRS, unitGateEnv } from './lib/testTargets';
@@ -781,25 +782,6 @@ function installScript(): string {
 }
 
 /** Shell script: the systemd units and helpers from the tree on disk. */
-function unitsScript(): string {
-  // M3.18 (2026-05-16): compass-api.service now ships in the repo too;
-  // earlier it was hand-edited on the server and absent from version
-  // control, leaving the unit at risk of drift on a host rebuild.
-  return [
-    `sudo cp ${APP_DIR}/infra/systemd/compass-api.service /etc/systemd/system/compass-api.service`,
-    `sudo cp ${APP_DIR}/infra/systemd/compass-worker.service /etc/systemd/system/compass-worker.service`,
-    `sudo cp ${APP_DIR}/infra/systemd/compass-app-tunnel.service /etc/systemd/system/compass-app-tunnel.service`,
-    `sudo cp ${APP_DIR}/infra/systemd/compass-origin-watch.service /etc/systemd/system/compass-origin-watch.service`,
-    `sudo cp ${APP_DIR}/infra/systemd/compass-origin-watch.timer /etc/systemd/system/compass-origin-watch.timer`,
-    // Started by OnFailure= of the backup unit (infra/alert/compass-alert.sh).
-    `sudo cp '${APP_DIR}/infra/systemd/compass-alert@.service' '/etc/systemd/system/compass-alert@.service'`,
-    `sudo install -m 755 ${APP_DIR}/infra/tunnel/compass-origin-watch.sh /usr/local/bin/compass-origin-watch`,
-    'sudo systemctl daemon-reload',
-    'sudo systemctl enable compass-api.service compass-worker.service',
-    'sudo systemctl enable --now compass-app-tunnel.service compass-origin-watch.timer',
-  ].join(' && ');
-}
-
 /**
  * Review OPS-01 (2026-11-09): a step between the extract and the restart
  * failed. The disk has the new release while the api and worker still run

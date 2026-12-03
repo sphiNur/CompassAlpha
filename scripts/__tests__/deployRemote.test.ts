@@ -57,6 +57,8 @@ import {
   toolchainScript,
   workerSettingsScript,
   WORKSPACE_GLOBS,
+  unitsScript,
+  OPTIONAL_UNITS,
 } from '../lib/deployRemote';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
@@ -938,6 +940,87 @@ function bashAsync(script: string): Promise<{ status: number | null; stdout: str
 
 // 2026-11-12: the deploy could not tell an api that did not start from a
 // broken way to it, so it put nothing back (review OPS-01).
+describe('the units of the tree on disk', () => {
+  const ALWAYS = [
+    'compass-api.service',
+    'compass-worker.service',
+    'compass-app-tunnel.service',
+    'compass-origin-watch.service',
+    'compass-origin-watch.timer',
+  ];
+
+  /**
+   * A server: the release in `app`, systemd's directory, and a `sudo` and
+   * a `systemctl` that only write down what they were asked.
+   */
+  function server(units: readonly string[]) {
+    const home = mkdtempSync(join(tmpdir(), 'deploy-units-'));
+    dirs.push(home);
+    const app = join(home, 'compass-alpha');
+    for (const unit of units) put(app, `infra/systemd/${unit}`, `unit ${unit}`);
+    put(app, 'infra/tunnel/compass-origin-watch.sh', '#!/bin/sh');
+    for (const dir of ['etc', 'bin', 'stubs']) mkdirSync(join(home, dir));
+    put(home, 'stubs/sudo', '#!/bin/sh\nexec "$@"\n');
+    put(home, 'stubs/systemctl', `#!/bin/sh\necho "$*" >> "${home}/systemctl.log"\n`);
+    bash(`chmod +x "${home}/stubs/sudo" "${home}/stubs/systemctl"`);
+    const run = () =>
+      bash(`PATH="${home}/stubs:$PATH"; ${unitsScript(app, join(home, 'etc'), join(home, 'bin'))}`);
+    return { home, app, run };
+  }
+  const calls = (home: string) => read(home, 'systemctl.log').trim().split('\n');
+
+  test('a release with every unit: all are copied, then reloaded and enabled', () => {
+    const { home, run } = server([...ALWAYS, ...OPTIONAL_UNITS]);
+    expect(run().status).toBe(0);
+    for (const unit of [...ALWAYS, ...OPTIONAL_UNITS]) {
+      expect(read(home, `etc/${unit}`)).toBe(`unit ${unit}`);
+    }
+    expect(existsSync(join(home, 'bin/compass-origin-watch'))).toBe(true);
+    expect(calls(home)).toEqual([
+      'daemon-reload',
+      'enable compass-api.service compass-worker.service',
+      'enable --now compass-app-tunnel.service compass-origin-watch.timer',
+    ]);
+  });
+
+  test('a release from before the alert unit (a rollback): the script still reaches the end', () => {
+    // The unit a newer release installed is still in systemd's directory.
+    const { home, run } = server(ALWAYS);
+    for (const unit of OPTIONAL_UNITS) put(home, `etc/${unit}`, 'left by the newer release');
+    const result = run();
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    for (const unit of ALWAYS) expect(read(home, `etc/${unit}`)).toBe(`unit ${unit}`);
+    // Its script is not on the disk any more, so the unit goes too.
+    for (const unit of OPTIONAL_UNITS) expect(existsSync(join(home, `etc/${unit}`))).toBe(false);
+    expect(calls(home)).toEqual([
+      'daemon-reload',
+      'enable compass-api.service compass-worker.service',
+      'enable --now compass-app-tunnel.service compass-origin-watch.timer',
+    ]);
+  });
+
+  test('that older release on a server that never had the alert unit', () => {
+    const { home, run } = server(ALWAYS);
+    expect(run().status).toBe(0);
+    expect(calls(home)).toHaveLength(3);
+  });
+
+  test('a unit every release ships is still required', () => {
+    const { home, run } = server(ALWAYS.filter((unit) => unit !== 'compass-worker.service'));
+    expect(run().status).not.toBe(0);
+    expect(existsSync(join(home, 'systemctl.log'))).toBe(false);
+  });
+
+  test('deploy.ts has one script for the units, the one tested here', () => {
+    const deploy = readFileSync(join(ROOT, 'scripts/deploy.ts'), 'utf8');
+    expect(deploy).not.toMatch(/function unitsScript/);
+    expect(deploy).not.toMatch(/sudo cp [^\n]*infra\/systemd/);
+    // After the extract, after a failed step is undone, after a release is put back.
+    expect(deploy.match(/ssh\(unitsScript\(\)\)/g)?.length).toBe(3);
+  });
+});
+
 describe('asking the api on the server itself', () => {
   function api(status: number) {
     return Bun.serve({
