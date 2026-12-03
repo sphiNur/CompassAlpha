@@ -64,6 +64,19 @@ const orderedOrNull = (qty: string | null | undefined): string | null =>
   qty != null && qtyMilliOrZero(qty) > 0n ? qty : null;
 
 /**
+ * What the stores the reader sees ordered of a line of the whole run. The
+ * server says (run.historyDetail `orderedQty`): the line's `plannedQty` is
+ * the quantity first bought for a row the purchaser added, and the bought
+ * quantity for goods a store-limited reader's stores did not ask for. A
+ * copy of the answer saved before the server said so has only the plan.
+ */
+function orderedOfRun(item: HistoryItem): string | null {
+  const said = (item as { orderedQty?: string | null }).orderedQty;
+  if (said !== undefined) return orderedOrNull(said);
+  return item.addedByPurchaser ? null : orderedOrNull(item.plannedQty);
+}
+
+/**
  * How a bought line compares with its order: 'same', 'differs', or
  * 'unordered' when there was no order for it. Null for a line that was
  * not bought: it has nothing to compare.
@@ -88,7 +101,7 @@ export function visibleHistoryRows(
       qty: item.purchasedQty,
       lineTotal: item.amount,
       perStoreSplits: breakdown.splits.filter((split) => split.skuId === item.skuId),
-      orderedQty: orderedOrNull(item.plannedQty),
+      orderedQty: orderedOfRun(item),
     }));
   }
 

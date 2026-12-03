@@ -25,6 +25,7 @@ import { useReportStore } from '../hooks/useReportStore';
 // 2026-10-21 audit CA-23: shared with the Finance presets (one local-
 // calendar date helper instead of two copies).
 import { localDateValue } from '../lib/calendarDate';
+import { historyLoad } from './runs/lib/historyLoad';
 
 type PaymentFilter = 'all' | PaymentMethod | 'mixed';
 type SortOrder = 'newest' | 'oldest';
@@ -108,6 +109,13 @@ export function HistoryPage() {
     },
     { placeholderData: (previous) => previous, enabled: reportStore.ready },
   );
+  const load = historyLoad({
+    hasData: historyQuery.data !== undefined,
+    listPending: historyQuery.isPending,
+    listPaused: historyQuery.fetchStatus === 'paused',
+    storesReady: reportStore.ready,
+    storesPaused: storesQuery.fetchStatus === 'paused',
+  });
   // Historical rows must retain names for SKUs archived after purchase.
   const skusQuery = trpc.catalog.skus.useQuery({ includeArchived: true });
 
@@ -369,11 +377,13 @@ export function HistoryPage() {
       runs={data?.rows ?? []}
       // Also while the query waits for the stores to be known: it has not
       // started then (`isLoading` is false), and the page said "0 runs ·
-      // 0" over "no runs yet" until it had.
-      loading={historyQuery.isPending && historyQuery.fetchStatus !== 'paused'}
+      // 0" over "no runs yet" until it had. With no network and no saved
+      // stores it never starts: that is "offline", not loading
+      // (lib/historyLoad.ts).
+      loading={load === 'loading'}
       fetching={historyQuery.isFetching}
       failed={historyQuery.isError && !data}
-      waitingOffline={!data && historyQuery.fetchStatus === 'paused'}
+      waitingOffline={load === 'offline'}
       totalCount={data?.pageInfo.totalCount ?? 0}
       summaryTotal={data?.summary.total ?? '0'}
       summaryItemsTotal={data?.summary.itemsTotal ?? '0'}

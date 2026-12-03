@@ -148,10 +148,22 @@ describe('what was ordered, next to what was bought', () => {
   const run = {
     ...detail,
     items: [
-      item('beef', { plannedQty: '5', purchasedQty: '10.3' }),
-      item('salt', { plannedQty: '0', purchasedQty: '1' }),
-      item('rice', { plannedQty: '4.000', purchasedQty: '4' }),
-      item('pear', { status: 'unavailable', plannedQty: '4', purchasedQty: null, amount: null }),
+      item('beef', { plannedQty: '5', orderedQty: '5', purchasedQty: '10.3' }),
+      // As the server stores it: the plan of an added row is what was first bought.
+      item('salt', {
+        plannedQty: '1',
+        orderedQty: null,
+        purchasedQty: '1',
+        addedByPurchaser: true,
+      }),
+      item('rice', { plannedQty: '4.000', orderedQty: '4.000', purchasedQty: '4' }),
+      item('pear', {
+        status: 'unavailable',
+        plannedQty: '4',
+        orderedQty: '4',
+        purchasedQty: null,
+        amount: null,
+      }),
     ],
     splits: [
       split('beef', 'A', '8.3'),
@@ -175,6 +187,53 @@ describe('what was ordered, next to what was bought', () => {
       ['rice', '4.000', 'same'],
       // Not bought: nothing to compare.
       ['pear', '4', null],
+    ]);
+  });
+
+  test('a row the purchaser added is not ordered, whatever was bought of it later', () => {
+    // Added at 1, then bought again at 3: the plan still says 1.
+    const added = {
+      ...run,
+      items: [
+        item('salt', {
+          plannedQty: '1',
+          orderedQty: null,
+          purchasedQty: '3',
+          addedByPurchaser: true,
+        }),
+      ],
+    } as unknown as HistoryDetail;
+    const [row] = visibleHistoryRows(historyBreakdownOf(added), null);
+    expect([row?.orderedQty, row && orderedDiff(row)]).toEqual([null, 'unordered']);
+  });
+
+  test('goods a store-limited reader’s stores did not ask for are not ordered either', () => {
+    // For that reader the server puts the bought quantity in plannedQty.
+    const limited = {
+      ...run,
+      items: [item('salt', { plannedQty: '1', orderedQty: null, purchasedQty: '1' })],
+    } as unknown as HistoryDetail;
+    const [row] = visibleHistoryRows(historyBreakdownOf(limited), null);
+    expect([row?.orderedQty, row && orderedDiff(row)]).toEqual([null, 'unordered']);
+  });
+
+  test('an answer saved before the server said what was ordered reads the plan', () => {
+    const saved = {
+      ...run,
+      items: [
+        item('beef', { plannedQty: '5', purchasedQty: '10.3' }),
+        item('salt', { plannedQty: '1', purchasedQty: '3', addedByPurchaser: true }),
+      ],
+    } as unknown as HistoryDetail;
+    expect(
+      visibleHistoryRows(historyBreakdownOf(saved), null).map((r) => [
+        r.item.skuId,
+        r.orderedQty,
+        orderedDiff(r),
+      ]),
+    ).toEqual([
+      ['beef', '5', 'differs'],
+      ['salt', null, 'unordered'],
     ]);
   });
 

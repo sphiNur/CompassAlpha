@@ -11,7 +11,7 @@
  * no one store, are withheld when a store the reader cannot see shares
  * the item.
  */
-import { sumQty } from '@compass/contracts/quantity';
+import { qtyMilliOrZero, sumQty } from '@compass/contracts/quantity';
 import type { schema } from '@compass/db';
 
 type RunItemRow = {
@@ -94,6 +94,39 @@ export function itemsForStoreReader<T extends RunItemRow>(
         receiptPhotoUrl: shared ? null : item.receiptPhotoUrl,
       };
     });
+}
+
+/**
+ * What was ordered of each product, as this reader may know it: for a
+ * reader of every store the run's planned quantity, for a reader limited
+ * to some stores what those stores asked for (`demand`, already theirs
+ * alone). No entry when nothing was ordered.
+ *
+ * `plannedQty` cannot be read for this. A row the purchaser added carries
+ * the quantity first bought there (domain: PurchaserItemAdded), and
+ * `itemsForStoreReader` puts the bought quantity there for goods the
+ * reader's stores received without asking. Both read as an order that
+ * nobody placed.
+ */
+export function orderedQtyBySku(
+  items: ReadonlyArray<{ skuId: string; plannedQty: string; addedByPurchaser?: boolean | null }>,
+  demand: readonly { skuId: string; qty: string }[],
+  limitedToStores: boolean,
+): Map<string, string> {
+  const ordered = new Map<string, string>();
+  if (limitedToStores) {
+    for (const [skuId, lines] of groupBySku(demand)) {
+      const asked = sumQty(lines.map((line) => line.qty));
+      if (qtyMilliOrZero(asked) > 0n) ordered.set(skuId, asked);
+    }
+    return ordered;
+  }
+  for (const item of items) {
+    if (!item.addedByPurchaser && qtyMilliOrZero(item.plannedQty) > 0n) {
+      ordered.set(item.skuId, item.plannedQty);
+    }
+  }
+  return ordered;
 }
 
 /**
