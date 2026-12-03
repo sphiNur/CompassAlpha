@@ -65,6 +65,7 @@ import {
   type StoreLite,
 } from '../types';
 import { NO_DEMAND, rowSplitsOf } from '../lib/rowSplits';
+import { boughtDiffers, overbuyOf } from '../lib/overbuy';
 import { rowName } from '../../../lib/productName';
 import { FindableWhenShut } from '../../../components/FindableWhenShut';
 import { lineAmountNumber, lineWithinCap } from '@compass/contracts/money';
@@ -2178,6 +2179,17 @@ export const PurchaseRow = memo(function PurchaseRow({
     );
   }
 
+  // Bought over the order (lib/overbuy.ts): by the row's own price where
+  // the reader sees amounts, by the quantity alone where not.
+  const overOrder =
+    overbuyOf(
+      item,
+      Number(item.purchasedQty) > 0 && Number(item.unitPrice) > 0
+        ? lineAmountNumber(item.purchasedQty!, item.unitPrice!)
+        : null,
+      currency,
+    ) !== null;
+
   // R2-INT-1 (2026-10-31): a purchase or mark saved offline shows as done
   // and waiting to sync; it cannot be edited until the server has it.
   const pendingSync = item.pendingSync === true;
@@ -2237,9 +2249,26 @@ export const PurchaseRow = memo(function PurchaseRow({
 
             {/* Same track, same meaning as every other state: quantity.
                 Planned while pending, actual once bought. */}
-            <span className={ROW_QTY}>
-              <span className="tabular-nums">{formatQty(item.purchasedQty)}</span>{' '}
-              {unit}
+            <span className={ROW_QTY} data-testid={overOrder ? 'run-row-overbought' : undefined}>
+              {/* A bought quantity that is not the ordered one says both:
+                  the ordered one used to leave the screen with the
+                  purchase, and 5 kg that had become 10.3 looked like any
+                  other row. Over the order (lib/overbuy.ts) takes the
+                  warning ink. */}
+              <span
+                className={overOrder ? 'font-semibold text-[var(--c-warning-fg)]' : undefined}
+                title={overOrder ? i18n.t('run.label.boughtOverOrder') : undefined}
+              >
+                <span className="tabular-nums">{formatQty(item.purchasedQty)}</span> {unit}
+                {overOrder ? (
+                  <span className="sr-only"> ({i18n.t('run.label.boughtOverOrder')})</span>
+                ) : null}
+              </span>
+              {boughtDiffers(item) ? (
+                <span className="block tabular-nums max-[359.98px]:ml-1 max-[359.98px]:inline">
+                  {i18n.t('run.label.orderedQty', { qty: formatQty(item.plannedQty) })}
+                </span>
+              ) : null}
             </span>
 
             {/* UNIT price, never the line total. A column that answers a

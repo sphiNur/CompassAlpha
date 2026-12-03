@@ -1554,6 +1554,8 @@ export const uz = {
     'masalan, Oshpaz qoʻngʻiroq qildi / Bozorda chegirma / Sotuvchi bonusi',
   'run.action.addItem.save': 'Saqlash',
   'run.label.addedByPurchaser': 'Xaridor xarid davomida qoʻshgan',
+  'run.label.orderedQty': 'buyurtma {qty}',
+  'run.label.boughtOverOrder': 'Buyurtmadan koʻp',
   'run.confirm.finish.addedCount': 'Buyurtmadan tashqari {n} ta mahsulot qoʻshildi',
   'run.toast.itemAdded': 'Mahsulot qoʻshildi',
   'run.toast.couldNotAddItem': 'Mahsulotni qoʻshib boʻlmadi. Qayta urinib koʻring.',
@@ -1588,6 +1590,11 @@ export const uz = {
     'Qabulda muammo boʻlgan mahsulot: {n} ta; taxminan {amount} {currency} qabul qilinmagan. Doʻkon hisoblari hali ham taqsimlangan miqdor boʻyicha.',
   'run.confirm.finish.receiptIssueLine': '{sku} · {store}: qabul {received}/{qty}',
   'run.confirm.finish.receiptIssuesMore': '…yana {n} ta',
+  'run.confirm.finish.overbought':
+    'Buyurtmadan koʻp olingan mahsulot: {n} ta; taxminan {amount} {currency} ortiqcha. Ortiqchasini hech kim maʼqullamagan.',
+  'run.confirm.finish.overboughtCount':
+    'Buyurtmadan koʻp olingan mahsulot: {n} ta. Ortiqchasini hech kim maʼqullamagan.',
+  'run.confirm.finish.overboughtLine': '{sku}: buyurtma {ordered}, olindi {bought}',
   'run.errors.expenseIdTaken':
     'Bu xarajat boshqa xaridda yozilgan. Uni yangi xarajat sifatida qayta qoʻshing.',
   'run.errors.expenseLabelRequired': 'Nomini kiriting.',

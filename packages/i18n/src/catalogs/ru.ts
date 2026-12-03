@@ -1566,6 +1566,8 @@ export const ru = {
     'например, Звонок повара / Акция на рынке / Бонус от поставщика',
   'run.action.addItem.save': 'Сохранить',
   'run.label.addedByPurchaser': 'Добавлено закупщиком по ходу',
+  'run.label.orderedQty': 'заказ {qty}',
+  'run.label.boughtOverOrder': 'Больше, чем заказано',
   'run.confirm.finish.addedCount':
     '{n, plural, one {Добавлена # позиция} few {Добавлены # позиции} many {Добавлено # позиций} other {Добавлено # позиции}} сверх заказа',
   'run.toast.itemAdded': 'Позиция добавлена',
@@ -1603,6 +1605,11 @@ export const ru = {
     '{n, plural, one {# позиция принята с проблемой} few {# позиции приняты с проблемой} many {# позиций принято с проблемой} other {# позиции принято с проблемой}}; не получено примерно на {amount} {currency}. Счета магазинов по-прежнему считаются по распределённому количеству.',
   'run.confirm.finish.receiptIssueLine': '{sku} · {store}: принято {received}/{qty}',
   'run.confirm.finish.receiptIssuesMore': '…и ещё {n}',
+  'run.confirm.finish.overbought':
+    '{n, plural, one {# позиция куплена} few {# позиции куплены} many {# позиций куплено} other {# позиции куплено}} сверх заказа, примерно на {amount} {currency} больше. Излишек никто не одобрял.',
+  'run.confirm.finish.overboughtCount':
+    '{n, plural, one {# позиция куплена} few {# позиции куплены} many {# позиций куплено} other {# позиции куплено}} сверх заказа. Излишек никто не одобрял.',
+  'run.confirm.finish.overboughtLine': '{sku}: заказано {ordered}, куплено {bought}',
   'run.errors.expenseIdTaken':
     'Этот расход уже записан в другой закупке. Добавьте его заново как новый расход.',
   'run.errors.expenseLabelRequired': 'Укажите название.',
