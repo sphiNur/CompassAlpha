@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { boughtDiffers, overbuyOf } from '../overbuy';
+import { boughtDiffers, overboughtLines, overbuyOf } from '../overbuy';
 
 const bought = (plannedQty: string, purchasedQty: string, status = 'purchased') => ({
   status,
@@ -38,6 +38,15 @@ describe('overbuyOf', () => {
     ).toBeNull();
   });
 
+  test('a row the purchaser added, bought again in another quantity, is still not over an order', () => {
+    // Its plannedQty is the quantity first bought (domain: PurchaserItemAdded).
+    const added = { ...bought('2', '6'), addedByPurchaser: true };
+    expect(overbuyOf(added, 600_000, 'UZS')).toBeNull();
+    expect(overbuyOf(added, null, 'UZS')).toBeNull();
+    // A store ordered the product afterwards: the flag is gone, the order counts.
+    expect(overbuyOf({ ...added, addedByPurchaser: false }, 600_000, 'UZS')).not.toBeNull();
+  });
+
   test('bought as ordered, or less', () => {
     expect(overbuyOf(bought('5', '5'), 500_000, 'UZS')).toBeNull();
     expect(overbuyOf(bought('5', '3'), 300_000, 'UZS')).toBeNull();
@@ -73,5 +82,33 @@ describe('boughtDiffers', () => {
     expect(boughtDiffers(bought('5', '5.000'))).toBe(false);
     expect(boughtDiffers(bought('0', '4'))).toBe(false);
     expect(boughtDiffers(bought('5', '10', 'pending'))).toBe(false);
+  });
+
+  test('a row the purchaser added has no ordered quantity to show', () => {
+    expect(boughtDiffers({ ...bought('2', '6'), addedByPurchaser: true })).toBe(false);
+    expect(boughtDiffers({ ...bought('2', '1'), addedByPurchaser: true })).toBe(false);
+  });
+});
+
+describe('overboughtLines', () => {
+  const row = (skuId: string, plannedQty: string, purchasedQty: string, extra = {}) => ({
+    skuId,
+    status: 'purchased' as const,
+    plannedQty,
+    purchasedQty,
+    unitPrice: '100000',
+    ...extra,
+  });
+
+  test('lists rows over their order, and leaves out the rows the purchaser added', () => {
+    const run = {
+      items: [
+        row('ordered', '2', '6'),
+        row('added', '2', '6', { addedByPurchaser: true }),
+        row('as-ordered', '2', '2'),
+      ],
+      splits: [],
+    } as unknown as Parameters<typeof overboughtLines>[0];
+    expect(overboughtLines(run, 'UZS').map((line) => line.skuId)).toEqual(['ordered']);
   });
 });

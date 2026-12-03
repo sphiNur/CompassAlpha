@@ -39,7 +39,20 @@ type OverbuyItem = {
   status: string;
   plannedQty: string | number | null | undefined;
   purchasedQty?: string | number | null;
+  /**
+   * The purchaser added the row during the run: no store ordered it. Its
+   * `plannedQty` is the quantity first bought (domain: PurchaserItemAdded),
+   * not an order, so a later change to the bought quantity is not "over"
+   * anything. A store's later order for the product clears the flag and
+   * sets the ordered quantity (domain: the top-up of an added row).
+   */
+  addedByPurchaser?: boolean | null;
 };
+
+/** What the stores ordered of the row, in thousandths; 0 for a row nobody ordered. */
+function orderedMilli(item: OverbuyItem): bigint {
+  return item.addedByPurchaser ? 0n : qtyMilliOrZero(item.plannedQty);
+}
 
 /**
  * `lineAmount` is what the whole line cost, or null when the reader may
@@ -51,7 +64,7 @@ export function overbuyOf(
   currency: string,
 ): Overbuy | null {
   if (item.status !== 'purchased') return null;
-  const planned = qtyMilliOrZero(item.plannedQty);
+  const planned = orderedMilli(item);
   const bought = qtyMilliOrZero(item.purchasedQty);
   // A row the purchaser added has no order to be over: it is listed as added.
   if (planned <= 0n || bought <= 0n) return null;
@@ -69,7 +82,7 @@ export function overbuyOf(
 /** The bought quantity differs from the ordered one, either way. */
 export function boughtDiffers(item: OverbuyItem): boolean {
   if (item.status !== 'purchased') return false;
-  const planned = qtyMilliOrZero(item.plannedQty);
+  const planned = orderedMilli(item);
   return planned > 0n && qtyMilliOrZero(item.purchasedQty) !== planned;
 }
 

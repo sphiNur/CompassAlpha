@@ -13,6 +13,7 @@
  * The numbers are finishSummary's, as before. Pure; tests in
  * __tests__/confirmCopy.test.ts.
  */
+import { addMoney } from '@compass/contracts/money';
 import type { I18n } from '@compass/i18n';
 import { formatMoney, formatQty } from '../../../lib/format';
 import type { ActiveRun } from '../types';
@@ -201,7 +202,8 @@ export function finishConfirmSummary(ctx: ConfirmSummaryContext): ConfirmSummary
   // Nobody approved what was bought over the order. It is listed before
   // the run locks, so whoever closes it has seen it.
   const over = overboughtLines(ctx.run, currency);
-  const overAmount = over.reduce((sum, line) => sum + (line.extraAmount ?? 0), 0);
+  // In whole cents, as every total is (contracts/money.ts).
+  const overAmount = over.reduce((sum, line) => addMoney(sum, line.extraAmount), 0);
   const overbought =
     over.length > 0
       ? {
