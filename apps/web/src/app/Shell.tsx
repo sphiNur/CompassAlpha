@@ -87,7 +87,7 @@ function ShellInner() {
   // admin page is named with its section.
   const adminSection = useNavStore((s) => s.adminSection);
   useEffect(() => {
-    usage()?.openPage(tab === 'admin' || tab === 'more' ? `${tab}:${adminSection}` : tab);
+    usage().openPage(tab === 'admin' || tab === 'more' ? `${tab}:${adminSection}` : tab);
   }, [tab, adminSection]);
   // The bar's item for the open tab, and the group it is open in.
   const navTab = entryKeyFor(tab, entries);

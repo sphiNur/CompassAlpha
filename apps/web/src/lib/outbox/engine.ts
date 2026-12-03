@@ -472,7 +472,9 @@ export async function enqueueWrite<P extends ReplayedProcedure>(
     idempotencyKey,
     ...ownerStamp(),
   });
-  usage()?.write(procedure, 'queued', 0);
+  // Never throws (lib/usage.ts): the entry is stored, and what follows
+  // announces and sends it.
+  usage().write(procedure, 'queued', 0);
   notifyOutboxChanged();
   void flushOutbox();
   return clientSeq;

@@ -7,22 +7,65 @@ import { getLogger, UsageTracker, type WriteOutcome } from '@compass/telemetry';
 
 let tracker: UsageTracker | null = null;
 
-/** The tracker, or null before `startUsage` (tests, a logger that failed to start). */
-export function usage(): UsageTracker | null {
-  return tracker;
+/**
+ * What the app may tell the tracker. Every call is guarded: counting what
+ * a person did must never change what they did. A tracker or a logger
+ * that throws (a full storage, a bug in the counting) used to throw into
+ * the caller, and the caller is a write on its way: the answer to a
+ * request that went through was reported to the page as a failure, and a
+ * write stored in the outbox was not announced or sent.
+ */
+export interface Usage {
+  openPage(name: string): void;
+  tap(): void;
+  hide(): void;
+  show(): void;
+  write(procedure: string, outcome: WriteOutcome, ms: number, status?: number): void;
+}
+
+let warned = false;
+/** Runs `fn`; a throw is logged to the console once and goes no further. */
+function guarded(fn: () => void): void {
+  try {
+    fn();
+  } catch (err) {
+    if (warned) return;
+    warned = true;
+    try {
+      console.warn('[usage] an event could not be counted', err);
+    } catch {
+      /* nothing more to do */
+    }
+  }
+}
+
+const guard: Usage = {
+  openPage: (name) => guarded(() => tracker?.openPage(name)),
+  tap: () => guarded(() => tracker?.tap()),
+  hide: () => guarded(() => tracker?.hide()),
+  show: () => guarded(() => tracker?.show()),
+  write: (procedure, outcome, ms, status) =>
+    guarded(() => tracker?.write(procedure, outcome, ms, status)),
+};
+
+/** The app's way to the tracker. Safe to call before `startUsage`, and never throws. */
+export function usage(): Usage {
+  return guard;
 }
 
 /** Start once, after the logger: listens for taps and for the page being hidden. */
 export function startUsage(): void {
   if (tracker || typeof document === 'undefined') return;
-  const logger = getLogger();
-  const started = new UsageTracker((kind, event) => logger.log('info', kind, event));
-  tracker = started;
-  document.addEventListener('click', () => started.tap(), { capture: true, passive: true });
-  // Before the logger's own send on hide, so the last page goes with it.
-  logger.onHide(() => started.hide());
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') started.show();
+  guarded(() => {
+    const logger = getLogger();
+    // `quiet`: these wait for a send they can share (telemetry client `log`).
+    tracker = new UsageTracker((kind, event) => logger.log('info', kind, event, { quiet: true }));
+    document.addEventListener('click', () => guard.tap(), { capture: true, passive: true });
+    // Before the logger's own send on hide, so the last page goes with it.
+    logger.onHide(() => guard.hide());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') guard.show();
+    });
   });
 }
 
@@ -48,30 +91,31 @@ type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
  */
 export function withWriteResults(inner: Fetch): Fetch {
   return async (input, init) => {
-    const procedure =
-      init?.method?.toUpperCase() === 'POST'
-        ? procedureOf(
-            typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
-          )
-        : null;
-    if (!procedure || !tracker) return inner(input, init);
-    const started = performance.now();
-    try {
-      const response = await inner(input, init);
-      tracker.write(
-        procedure,
-        writeOutcome(response.status),
-        performance.now() - started,
-        response.status,
+    let procedure: string | null = null;
+    let started = 0;
+    guarded(() => {
+      if (!tracker || init?.method?.toUpperCase() !== 'POST') return;
+      procedure = procedureOf(
+        typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
       );
-      return response;
+      started = performance.now();
+    });
+    if (!procedure) return inner(input, init);
+    const name: string = procedure;
+    let response: Response;
+    try {
+      response = await inner(input, init);
     } catch (err) {
       // No answer at all. An aborted request was the page's own doing.
       if ((err as { name?: string } | null)?.name !== 'AbortError') {
-        tracker?.write(procedure, 'failed', performance.now() - started);
+        guard.write(name, 'failed', performance.now() - started);
       }
       throw err;
     }
+    // Outside the try: a throw while counting an answer that came is not
+    // "no answer", and must not reach the caller as one.
+    guard.write(name, writeOutcome(response.status), performance.now() - started, response.status);
+    return response;
   };
 }
 

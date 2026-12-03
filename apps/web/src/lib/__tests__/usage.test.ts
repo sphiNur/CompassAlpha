@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it } from 'bun:test';
 import { FLOW_STEPS, initLogger, UsageTracker, type LogEvent } from '@compass/telemetry';
-import { procedureOf, setUsageForTest, withWriteResults, writeOutcome } from '../usage';
+import { procedureOf, setUsageForTest, usage, withWriteResults, writeOutcome } from '../usage';
 
 type Logged = { kind: string; action?: string; target?: string; data?: Record<string, unknown> };
 
@@ -273,6 +273,168 @@ describe('the answers to the app’s writes', () => {
   it('without a tracker the request goes through as it is', async () => {
     const fetch = withWriteResults(async () => new Response('{}', { status: 200 }));
     expect((await fetch('/trpc/order.submit', { method: 'POST' })).status).toBe(200);
+  });
+});
+
+describe('counting never changes what the person did', () => {
+  afterEach(() => setUsageForTest(null));
+
+  /** A tracker whose logger throws on every event (a full storage, a bug). */
+  const broken = () =>
+    new UsageTracker(() => {
+      throw new Error('the logger broke');
+    });
+
+  it('a write that went through is handed on as it came, not reported as failed', async () => {
+    setUsageForTest(broken());
+    // order.submit completes a flow step, which is logged at once.
+    const answer = new Response('{"ok":true}', { status: 200 });
+    let calls = 0;
+    const fetch = withWriteResults(async () => {
+      calls++;
+      return answer;
+    });
+    expect(await fetch('/trpc/order.submit', { method: 'POST' })).toBe(answer);
+    expect(calls).toBe(1);
+  });
+
+  it('a refusal and a request with no answer reach the caller as themselves', async () => {
+    setUsageForTest(broken());
+    const refused = withWriteResults(async () => new Response('{}', { status: 409 }));
+    expect((await refused('/trpc/order.approve', { method: 'POST' })).status).toBe(409);
+    const down = withWriteResults(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await expect(down('/trpc/run.finish', { method: 'POST' })).rejects.toThrow('Failed to fetch');
+  });
+
+  it('what the shell and the outbox call does not throw either', () => {
+    setUsageForTest(broken());
+    const app = usage();
+    expect(() => {
+      app.openPage('order');
+      app.openPage('run');
+      app.tap();
+      app.write('order.adjustItem', 'queued', 0);
+      app.write('order.submit', 'ok', 12, 200);
+      app.hide();
+      app.show();
+    }).not.toThrow();
+  });
+
+  it('before the tracker starts every call is a no-op', () => {
+    expect(() => {
+      usage().openPage('order');
+      usage().write('order.adjustItem', 'queued', 0);
+    }).not.toThrow();
+  });
+
+  it('the outbox counts a queued write through the guarded call', async () => {
+    const engine = await Bun.file(new URL('../outbox/engine.ts', import.meta.url)).text();
+    expect(engine).toContain("usage().write(procedure, 'queued', 0);");
+    expect(engine).not.toMatch(/usage\(\)\?\./);
+  });
+});
+
+describe('usage events share a send', () => {
+  const sending = (over: { quietSendMs?: number; quietSendEvents?: number } = {}) => {
+    const sent: string[][] = [];
+    const logger = initLogger({
+      appVersion: 'test',
+      maxBatchEvents: 200,
+      maxBatchBytes: 60_000,
+      storage: null,
+      flushIntervalMs: 3_600_000,
+      ...over,
+    });
+    logger.setTransport(async (events: LogEvent[]) => {
+      sent.push(events.map((e) => e.kind));
+    });
+    return { logger, sent };
+  };
+  const quiet = { quiet: true } as const;
+
+  it('a tick does not send quiet events alone until they have waited a minute', () => {
+    const { logger, sent } = sending();
+    const at = Date.now();
+    logger.log('info', 'page.open', { target: 'order' }, quiet);
+    logger.log('info', 'page.leave', { target: 'order' }, quiet);
+    // Twelve ticks: the minute a person spends moving between pages.
+    for (let i = 1; i <= 11; i++) logger.tick(at + i * 5_000);
+    expect(sent).toEqual([]);
+    logger.tick(at + 61_000);
+    expect(sent).toEqual([['page.open', 'page.leave']]);
+    logger.destroy();
+  });
+
+  it('the minute starts again after a send', () => {
+    const { logger, sent } = sending();
+    logger.log('info', 'page.open', { target: 'order' }, quiet);
+    logger.tick(Date.now() + 61_000);
+    logger.log('info', 'page.open', { target: 'run' }, quiet);
+    logger.tick(Date.now() + 5_000);
+    expect(sent).toEqual([['page.open']]);
+    logger.destroy();
+  });
+
+  it('an event that does not wait takes the quiet ones along at the next tick', () => {
+    const { logger, sent } = sending();
+    logger.log('info', 'page.open', { target: 'order' }, quiet);
+    logger.log('error', 'error', { errorMsg: 'boom' });
+    logger.tick();
+    expect(sent).toEqual([['page.open', 'error']]);
+    // Sent: the next tick has nothing to do.
+    logger.tick();
+    expect(sent).toHaveLength(1);
+    logger.destroy();
+  });
+
+  it('many waiting events go without waiting out the minute', () => {
+    const { logger, sent } = sending({ quietSendEvents: 3 });
+    logger.log('info', 'page.open', { target: 'a' }, quiet);
+    logger.log('info', 'page.open', { target: 'b' }, quiet);
+    logger.tick();
+    expect(sent).toEqual([]);
+    logger.log('info', 'page.open', { target: 'c' }, quiet);
+    logger.tick();
+    expect(sent).toEqual([['page.open', 'page.open', 'page.open']]);
+    logger.destroy();
+  });
+
+  it('hiding the page sends them at once', () => {
+    const { logger, sent } = sending();
+    logger.log('info', 'page.open', { target: 'order' }, quiet);
+    logger.hide();
+    expect(sent).toEqual([['page.open']]);
+    logger.destroy();
+  });
+
+  it('a send that failed is tried again at the next tick', async () => {
+    const sent: string[][] = [];
+    let down = true;
+    const logger = initLogger({
+      appVersion: 'test',
+      maxBatchEvents: 200,
+      maxBatchBytes: 60_000,
+      storage: null,
+      flushIntervalMs: 3_600_000,
+    });
+    logger.setTransport(async (events: LogEvent[]) => {
+      if (down) throw new TypeError('Failed to fetch');
+      sent.push(events.map((e) => e.kind));
+    });
+    logger.log('info', 'page.open', { target: 'order' }, quiet);
+    await logger.flush();
+    down = false;
+    logger.tick();
+    await Promise.resolve();
+    expect(sent).toEqual([['page.open']]);
+    logger.destroy();
+  });
+
+  it('the app logs its usage events as quiet ones', async () => {
+    const source = await Bun.file(new URL('../usage.ts', import.meta.url)).text();
+    expect(source).toContain("logger.log('info', kind, event, { quiet: true })");
   });
 });
 
