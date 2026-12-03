@@ -1595,7 +1595,6 @@ export const zh = {
   // ── 12. Confirm page ───────────────────────────────────────────
   'confirm.empty.noItems': '本店没有商品',
   'confirm.empty.nothingToConfirm': '没有要验收的货',
-  'confirm.runOnDate': '采购单 {date}',
   'confirm.confirmStore': '确认收货',
   'confirm.progress': '已核对 {done}/{total}',
   'confirm.markAllOk': '全部无误',

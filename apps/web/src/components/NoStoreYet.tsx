@@ -7,6 +7,7 @@
 import { Button, EmptyState } from '@compass/ui';
 import { useI18n } from '../hooks/useI18n';
 import { useStoreContext } from '../hooks/useStoreContext';
+import { PageStoreLine } from './PageStoreLine';
 import { useAuthStore } from '../stores/authStore';
 import { requestTabChange, useNavStore } from '../stores/navStore';
 
@@ -66,10 +67,14 @@ export function StoreContextEmpty() {
           description={i18n.t('auth.noStore.body')}
         />
       ) : (
-        <EmptyState
-          title={i18n.t('storeSwitcher.pickPrompt.title')}
-          description={i18n.t('storeSwitcher.pickPrompt.body')}
-        />
+        <>
+          {/* "Tap the store name at the top": this is that name. */}
+          <PageStoreLine />
+          <EmptyState
+            title={i18n.t('storeSwitcher.pickPrompt.title')}
+            description={i18n.t('storeSwitcher.pickPrompt.body')}
+          />
+        </>
       )}
     </div>
   );

@@ -1799,7 +1799,6 @@ export const uz = {
   // ── 12. Confirm page ───────────────────────────────────────────
   'confirm.empty.noItems': 'Bu doʻkon uchun mahsulot yoʻq',
   'confirm.empty.nothingToConfirm': 'Qabul qilinadigan narsa yoʻq',
-  'confirm.runOnDate': 'Xarid {date}',
   'confirm.confirmStore': 'Qabulni tasdiqlash',
   'confirm.progress': 'Tekshirildi {done}/{total}',
   'confirm.markAllOk': 'Hammasi yaxshi',

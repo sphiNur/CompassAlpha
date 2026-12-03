@@ -1814,7 +1814,6 @@ export const ru = {
   // ── 12. Confirm page ───────────────────────────────────────────
   'confirm.empty.noItems': 'Для этого магазина нет позиций',
   'confirm.empty.nothingToConfirm': 'Нечего принимать',
-  'confirm.runOnDate': 'Закупка {date}',
   'confirm.confirmStore': 'Подтвердить приёмку',
   'confirm.progress': 'Проверено {done}/{total}',
   'confirm.markAllOk': 'Всё OK',
