@@ -672,8 +672,16 @@ async function run() {
       await wagePicker.waitFor({ state: 'detached', timeout: 5_000 }).catch(() => {
         /* record() below captures an unclosed picker */
       });
-      const emptyWageRows = await page.getByText('No wage entries recorded.').count();
-      record('Cancelling a new wage picker removes its blank detail', emptyWageRows > 0);
+      // Waited for: the picker leaves the page a moment before the list
+      // under it says it is empty again, and a count taken at once read
+      // the page between the two.
+      const emptyAgain = await page
+        .getByText('No wage entries recorded.')
+        .first()
+        .waitFor({ state: 'visible', timeout: 5_000 })
+        .then(() => true)
+        .catch(() => false);
+      record('Cancelling a new wage picker removes its blank detail', emptyAgain);
 
       await addWage.click();
       pickerReady = await wagePicker
