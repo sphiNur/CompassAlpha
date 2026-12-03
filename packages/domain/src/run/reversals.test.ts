@@ -580,15 +580,38 @@ describe('run.reversals', () => {
     ).toThrow('run.errors.cannotReviseAfterDelivery');
   });
 
-  test('a revision still needs a reason', () => {
+  // 2026-12: changing a purchase record no longer needs a reason (it was
+  // refused with run.errors.reviseReasonRequired).
+  test('a revision takes an empty or absent reason, and keeps one given', () => {
     const s = planAndPurchase();
-    expect(() =>
-      decideRun(
-        s,
-        revisePurchase({ skuId: 'sku-1', unitPrice: '1', actualQty: '4', reason: '   ' }),
-        clock,
-      ),
-    ).toThrow('run.errors.reviseReasonRequired');
+    const revise = (reason: string | undefined) => {
+      const { reason: _default, ...cmd } = revisePurchase({
+        skuId: 'sku-1',
+        unitPrice: '7',
+        actualQty: '4',
+      });
+      return decideRun(s, reason === undefined ? cmd : { ...cmd, reason }, clock);
+    };
+    for (const none of [undefined, '', '   ']) {
+      const events = revise(none);
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({ type: 'PurchaseRevised', payload: { reason: '' } });
+    }
+    expect(revise('  misread the receipt ')[0]).toMatchObject({
+      payload: { reason: 'misread the receipt' },
+    });
+    expect(() => revise('x'.repeat(501))).toThrow('run.errors.noteTooLong');
+  });
+
+  test('a revision without a reason replays to the same state as one with a reason', () => {
+    const s = planAndPurchase();
+    const cmd = revisePurchase({ skuId: 'sku-1', unitPrice: '7', actualQty: '4' });
+    const withReason = step(s, cmd);
+    const { reason: _reason, ...bare } = cmd;
+    const without = step(s, bare);
+    expect(without.items.get('sku-1')).toEqual(withReason.items.get('sku-1'));
+    expect(without.items.get('sku-1')?.unitPrice).toBe('7');
+    expect(without.seq).toBe(withReason.seq);
   });
 
   // Simplification (2026-11-13): back to plan, back to purchase, recall

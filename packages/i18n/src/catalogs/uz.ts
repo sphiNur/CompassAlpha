@@ -1652,7 +1652,7 @@ export const uz = {
     'Mahsulotni «kutilmoqda»ga qaytaradi va qayta yozsa boʻladi. Asl yozuv auditda qoladi. Faqat hech bir doʻkon qabul qilmagan boʻlsa.',
   'run.confirm.undoPurchase.bodyAdded':
     'Bu mahsulot xarid paytida qoʻshilgan; ortga qaytarilsa, u xariddan olib tashlanadi. Asl yozuv auditda qoladi. Faqat hech bir doʻkon qabul qilmagan boʻlsa.',
-  'run.label.reasonForChange': 'Oʻzgarish sababi',
+  'run.label.reasonForChange': 'Oʻzgarish sababi (ixtiyoriy)',
   'run.label.itemsTotal': 'Mahsulotlar jami',
   'run.label.reasonPlaceholder': 'masalan, chekdagi narxni notoʻgʻri oʻqibman',
   'run.toast.runPlanned': 'Xarid rejalashtirildi',
@@ -1795,7 +1795,6 @@ export const uz = {
   'run.errors.notPurchasing': 'Xarid bosqichida emas.',
   'run.errors.deliveryAlreadyProgressed':
     'Ortga qaytarib boʻlmaydi — bir doʻkon allaqachon qabul qilgan.',
-  'run.errors.reviseReasonRequired': 'Nima oʻzgarganini yozing.',
 
   // ── 12. Confirm page ───────────────────────────────────────────
   'confirm.empty.noItems': 'Bu doʻkon uchun mahsulot yoʻq',

@@ -148,7 +148,7 @@ test('typing in a purchase sheet redraws none of the rows behind it', async () =
   const main = page.getByRole('main');
   // Apple was bought last (main-flow); its row opens the sheet that corrects it.
   await main.getByRole('button', { name: /^Bought Apple/ }).click();
-  const reason = page.getByRole('dialog').getByRole('textbox', { name: 'Reason for change' });
+  const reason = page.getByRole('dialog').getByRole('textbox', { name: 'Reason for change (optional)' });
   await expect(reason).toBeVisible();
   await page.waitForTimeout(500);
   await take();

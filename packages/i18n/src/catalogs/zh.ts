@@ -1477,7 +1477,7 @@ export const zh = {
     '把该商品退回到待采购，可以重新录入。原采购记录保留在审计日志。只有当没有门店收到货时才允许。',
   'run.confirm.undoPurchase.bodyAdded':
     '这是采购时临时新增的商品，撤销后整行从采购单里移除。原采购记录保留在审计日志。只有当没有门店收到货时才允许。',
-  'run.label.reasonForChange': '修改原因',
+  'run.label.reasonForChange': '修改原因（可选）',
   'run.label.itemsTotal': '商品合计',
   'run.label.reasonPlaceholder': '例如：收据上的单价看错了',
   'run.toast.runPlanned': '采购单已生成',
@@ -1591,7 +1591,6 @@ export const zh = {
   'run.errors.alreadyConfirmed': '门店已确认收货，无法撤回。',
   'run.errors.notPurchasing': '采购单不在采购阶段。',
   'run.errors.deliveryAlreadyProgressed': '已有门店收到货，无法回退。',
-  'run.errors.reviseReasonRequired': '请说明改了什么。',
 
   // ── 12. Confirm page ───────────────────────────────────────────
   'confirm.empty.noItems': '本店没有商品',
