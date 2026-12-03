@@ -234,6 +234,60 @@ test('change the sent order without withdrawing it', async () => {
   await expect(item('Apple')).not.toContainText('2.5 kg');
 });
 
+test('an item outside the catalog, added to the sent order, lands on that order', async () => {
+  // Saved by store and day, the server found no draft and started a
+  // second order with it.
+  const save = () =>
+    page.waitForResponse((res) => res.url().includes('order.setSessionExtras'), {
+      timeout: 10_000,
+    });
+  await main().getByRole('button', { name: 'Add or change items' }).click();
+  await expect(main()).toContainText('Changing a sent order');
+  await main().getByRole('button', { name: '+ Add other item' }).click();
+  const saved = save();
+  await main().getByLabel('Item name').fill('Paper cups');
+  await main().getByLabel('Item name').press('Enter');
+  const response = await saved;
+  expect(response.ok()).toBe(true);
+  // The save names the sent order.
+  const sent = response.request().postData() ?? '';
+  expect(sent).toContain('"sessionId"');
+  expect(sent).not.toContain('"storeId"');
+
+  await expect(async () => {
+    if (await mainButton().isVisible()) {
+      await mainButton()
+        .click({ timeout: 1_000 })
+        .catch(() => undefined);
+    }
+    await expect(main().getByRole('status')).toContainText('Submitted · awaiting review', {
+      timeout: 1_000,
+    });
+  }).toPass();
+  // One order, still waiting, with the item on it; no page said a
+  // reviewer had started.
+  await expect(main()).toContainText('Paper cups');
+  await expect(main().getByRole('button', { name: 'Add or change items' })).toBeVisible();
+  await expect(page.getByText('A reviewer has started on this order')).toHaveCount(0);
+
+  // And taken off again, so the later steps find the order as it was.
+  await main().getByRole('button', { name: 'Add or change items' }).click();
+  const removed = save();
+  await main().getByRole('button', { name: 'Remove: Paper cups' }).click();
+  expect((await removed).ok()).toBe(true);
+  await expect(async () => {
+    if (await mainButton().isVisible()) {
+      await mainButton()
+        .click({ timeout: 1_000 })
+        .catch(() => undefined);
+    }
+    await expect(main().getByRole('status')).toContainText('Submitted · awaiting review', {
+      timeout: 1_000,
+    });
+  }).toPass();
+  await expect(main()).not.toContainText('Paper cups');
+});
+
 test('"Place another order" right after sending opens an empty order', async () => {
   // It showed the order just sent, read-only, under "Back to current order".
   await main().getByRole('button', { name: 'Place another order' }).click();

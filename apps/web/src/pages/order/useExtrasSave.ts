@@ -22,7 +22,7 @@ export function useExtrasSave({
   sendQueued: ReturnType<typeof useOfflineQueue>['sendQueued'];
   /** useAdjustQueue's per-store queue. */
   serializeOnStore: <T>(storeId: string, fn: () => Promise<T>) => Promise<T>;
-}): (extras: ExtraLine[]) => Promise<void> {
+}): (extras: ExtraLine[], sentId?: string | null) => Promise<void> {
   const utils = trpc.useUtils();
   const errToast = useErrToast();
   /**
@@ -53,7 +53,18 @@ export function useExtrasSave({
   // {storeId, date} and the server lazy-creates the draft; the editor
   // then adopts the real id without dropping the rows on screen.
   return useCallback(
-    async (extras: ExtraLine[]): Promise<void> => {
+    /**
+     * `sentId`: the sent order being changed in place (useBatchView), when
+     * the list on screen is that order's. The save then names it, as a
+     * quantity does (useAdjustQueue). Addressed by store, the server looks
+     * for a draft, finds none, and starts a second order with these rows.
+     * The caller binds it when the editor is rendered, not when the save
+     * goes out: the editor sends a list up to 700 ms after the last key,
+     * and "Done" may have ended the mode by then. If the order can no
+     * longer be changed the server refuses the save, and nothing else is
+     * written.
+     */
+    async (extras: ExtraLine[], sentId: string | null = null): Promise<void> => {
       if (!storeId) return;
       const store = storeId;
       // Same per-store queue as AdjustItem taps: the first tap and the
@@ -65,9 +76,10 @@ export function useExtrasSave({
         // cache can still hold the previous SENT batch).
         const cached = utils.order.todaySession.getData({ storeId: store });
         const knownId =
-          cached && cached.id !== 'optimistic' && !isLockedStatus(cached.status)
+          sentId ??
+          (cached && cached.id !== 'optimistic' && !isLockedStatus(cached.status)
             ? cached.id
-            : undefined;
+            : undefined);
         // No editable session: address it by store. Pin the date only
         // when the page shows a real session (server truth); otherwise
         // the server uses today and onError freezes one if it queues.
@@ -98,9 +110,12 @@ export function useExtrasSave({
         // Optimistic cache write so the editor doesn't flicker on the
         // next refetch; adopt the lazily-created id over 'optimistic'.
         utils.order.todaySession.setData({ storeId: store }, (old) => {
-          if (!old || isLockedStatus(old.status)) return old;
+          if (!old || (isLockedStatus(old.status) && old.id !== sentId)) return old;
           return { ...old, extras, ...(newId && !knownId ? { id: newId } : {}) };
         });
+        // The receipt compares against what was sent, which now includes
+        // this list (domain: submittedSnapshot).
+        if (sentId) void utils.order.submittedVersion.invalidate();
         if (newId && !knownId) {
           void utils.order.todaySession.invalidate({ storeId: store });
           void utils.order.todayBatches.invalidate({ storeId: store });

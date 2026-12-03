@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { canEditSent, isLockedStatus, otherRejectedBatch } from '../batchStatus';
+import {
+  canEditSent,
+  editSentEndedByReview,
+  isLockedStatus,
+  otherRejectedBatch,
+} from '../batchStatus';
 
 // Review ORD-10 (2026-11, step 2): what the order page's hooks and views
 // ask of a batch's status, said once.
@@ -73,5 +78,30 @@ describe('canEditSent', () => {
     expect(canEditSent({ ...sent, id: 'optimistic' }, 'me')).toBe(false);
     expect(canEditSent(null, 'me')).toBe(false);
     expect(canEditSent(sent, undefined)).toBe(false);
+  });
+});
+
+describe('editSentEndedByReview', () => {
+  const sent = { id: 's1', status: 'submitted', claimedByMemberId: null };
+
+  test('a reviewer picked the order up', () => {
+    expect(editSentEndedByReview({ ...sent, claimedByMemberId: 'boss' }, 's1', 'me')).toBe(true);
+  });
+
+  test('the order was decided or went into a run', () => {
+    for (const status of ['approved', 'rejected', 'in_run', 'archived']) {
+      expect(editSentEndedByReview({ ...sent, status }, 's1', 'me')).toBe(true);
+    }
+  });
+
+  test('not when the page shows another order now', () => {
+    expect(editSentEndedByReview({ id: 'd2', status: 'draft' }, 's1', 'me')).toBe(false);
+    expect(editSentEndedByReview(null, 's1', 'me')).toBe(false);
+  });
+
+  test('not when this order is a draft again, or still mine to change', () => {
+    expect(editSentEndedByReview({ ...sent, status: 'draft' }, 's1', 'me')).toBe(false);
+    expect(editSentEndedByReview(sent, 's1', 'me')).toBe(false);
+    expect(editSentEndedByReview({ ...sent, claimedByMemberId: 'me' }, 's1', 'me')).toBe(false);
   });
 });

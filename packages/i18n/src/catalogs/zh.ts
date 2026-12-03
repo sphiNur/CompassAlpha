@@ -1034,6 +1034,7 @@ export const zh = {
   'order.editSent.banner.body': '每次改动都会立即保存。审核人开始审核后，这里就不能再改了。',
   'order.editSent.done': '改好了',
   'order.editSent.closed': '审核人已经开始审核，这份订单不能再改了。',
+  'order.editSent.empty': '已提交的订单至少要留一项。',
   'order.toast.submitted': '订单已提交 ✓',
   'order.toast.submitFailedNetwork': '没连上网，订单还没提交。连上后再点「提交订单」。',
   'order.toast.submitFailed': '订单没提交成功，草稿还在，再点一次「提交订单」。',
@@ -1161,6 +1162,7 @@ export const zh = {
   'order.errors.cannotArchive': '你没有归档订单的权限。需要的话找店长开通。',
   'order.errors.cannotEditOthersLine': '不能修改别人加的项。',
   'order.errors.emptyOrder': '请至少添加一项再提交。',
+  'order.errors.sentOrderEmpty': '已提交的订单至少要留一项。都不要了，请撤回订单。',
   'order.errors.cannotClaim': '你没有审核订单的权限。需要的话找店长开通。',
   // M3.37 (2026-05-19, Wave2 #5)
   'order.errors.cannotMarkExtra': '只有采购员可以标记其他物品。',

@@ -11,7 +11,10 @@
  *   3. a reviewer who approves the version they saw before the change is
  *      refused (staleSeq), and approves the current one after reading it;
  *   4. once a reviewer has picked the order up, the owner's change is
- *      refused.
+ *      refused;
+ *   5. the list of other items saved with the order's id lands on the sent
+ *      order too, and starts no second one;
+ *   6. the change that would take the sent order's last line is refused.
  *
  * Skipped when DATABASE_URL is unset OR SKIP_PG_TESTS=1.
  */
@@ -44,6 +47,9 @@ interface Fixture {
   /** A sent order the reviewer has picked up. */
   claimedOrder: string;
   claimedDate: string;
+  /** A sent order no one has picked up, for the other-items list. */
+  extrasOrder: string;
+  extrasDate: string;
 }
 
 let fix: Fixture | null = null;
@@ -119,6 +125,8 @@ beforeAll(async () => {
   const claimedDate = '2026-05-13';
   const claimed = await sendOrder(claimedDate);
   await claimed.order.exec({ type: 'Claim', actor: reviewerActor });
+  const extrasDate = '2026-05-14';
+  const withExtras = await sendOrder(extrasDate);
 
   const ctxOf = (
     who: { userId: string; memberId: string },
@@ -144,6 +152,8 @@ beforeAll(async () => {
     openOrder: open.id,
     claimedOrder: claimed.id,
     claimedDate,
+    extrasOrder: withExtras.id,
+    extrasDate,
   };
 });
 
@@ -232,5 +242,70 @@ describe.skipIf(!SHOULD_RUN)('the sender changes a sent order before review (PG-
       .from(s.orderItemsV)
       .where(eq(s.orderItemsV.sessionId, fix.claimedOrder));
     expect(items.map((it) => Number(it.qty))).toEqual([1]);
+  });
+
+  test('other items saved with the order’s id land on the sent order; its last line stays', async () => {
+    if (!fix) throw new Error('fixture missing');
+    const db = getDb(undefined, { system: 'maintenance' });
+    const staff = appRouter.createCaller(fix.staff);
+    const order = async () =>
+      (
+        await db
+          .select({
+            id: s.orderSessionsV.id,
+            status: s.orderSessionsV.status,
+            extras: s.orderSessionsV.extrasJson,
+          })
+          .from(s.orderSessionsV)
+          .where(
+            and(
+              eq(s.orderSessionsV.orgId, fix!.orgId),
+              eq(s.orderSessionsV.storeId, fix!.storeId),
+              eq(s.orderSessionsV.orderDate, fix!.extrasDate),
+            ),
+          )
+      ).map((row) => ({
+        ...row,
+        extras: (row.extras as { name: string }[]).map((extra) => extra.name),
+      }));
+
+    const cups = [{ name: 'Paper cups', qty: '2', unit: 'pcs' as const }];
+    const saved = await staff.order.setSessionExtras({ sessionId: fix.extrasOrder, extras: cups });
+    expect(saved.sessionId).toBe(fix.extrasOrder);
+    // Still the one order of that day, still waiting for review.
+    expect(await order()).toEqual([
+      { id: fix.extrasOrder, status: 'submitted', extras: ['Paper cups'] },
+    ]);
+
+    // The product can go while the other item remains.
+    const base = {
+      storeId: fix.storeId,
+      date: fix.extrasDate,
+      sessionId: fix.extrasOrder,
+      targetMemberId: fix.staffMemberId,
+      skuId: fix.onionId,
+    };
+    await staff.order.adjustItem({ ...base, qty: '0' });
+    // Then the list is all the order has: clearing it is refused.
+    await expect(
+      staff.order.setSessionExtras({ sessionId: fix.extrasOrder, extras: [] }),
+    ).rejects.toMatchObject({ message: 'order.errors.sentOrderEmpty' });
+    expect(await order()).toEqual([
+      { id: fix.extrasOrder, status: 'submitted', extras: ['Paper cups'] },
+    ]);
+
+    // And the other way round: the product back, the list cleared, then
+    // the last product cannot be set to zero.
+    await staff.order.adjustItem({ ...base, qty: '1' });
+    await staff.order.setSessionExtras({ sessionId: fix.extrasOrder, extras: [] });
+    await expect(staff.order.adjustItem({ ...base, qty: '0' })).rejects.toMatchObject({
+      message: 'order.errors.sentOrderEmpty',
+    });
+    const items = await db
+      .select({ qty: s.orderItemsV.qty })
+      .from(s.orderItemsV)
+      .where(eq(s.orderItemsV.sessionId, fix.extrasOrder));
+    expect(items.map((it) => Number(it.qty))).toEqual([1]);
+    expect(await order()).toEqual([{ id: fix.extrasOrder, status: 'submitted', extras: [] }]);
   });
 });

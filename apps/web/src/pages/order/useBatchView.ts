@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { focusAfter } from '@compass/ui';
 import { trpc } from '../../lib/trpc';
 import { useTelegramBackButton } from '../../hooks/useTelegram';
-import { canEditSent, isLockedStatus } from './batchStatus';
+import { canEditSent, editSentEndedByReview, isLockedStatus } from './batchStatus';
 
 export function useBatchView(storeId: string | null, myMemberId?: string) {
   const utils = trpc.useUtils();
@@ -162,15 +162,17 @@ export function useBatchView(storeId: string | null, myMemberId?: string) {
     setEditSentId(null);
     editSentRef.current = null;
   }, []);
-  /** The mode ended without the person ending it. */
+  /** The mode ended because a reviewer has the order now (the page says so). */
   const [editSentClosed, setEditSentClosed] = useState(false);
   useEffect(() => {
     if (editSentId === null || editingSent) return;
     // No answer yet (a refetch under way) is not a reason to leave.
     if (own === undefined) return;
     stopEditSent();
-    setEditSentClosed(true);
-  }, [editSentId, editingSent, own, stopEditSent]);
+    // Said only when it is so: the page showing another order, or this
+    // one as a draft again, is not a reviewer starting on it.
+    setEditSentClosed(editSentEndedByReview(own, editSentId, myMemberId));
+  }, [editSentId, editingSent, own, myMemberId, stopEditSent]);
   useEffect(() => {
     stopEditSent();
     setEditSentClosed(false);

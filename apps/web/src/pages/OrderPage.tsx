@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Banner,
   Button,
@@ -138,6 +138,13 @@ export function OrderPage() {
     sendQueued: offline.sendQueued,
     serializeOnStore,
   });
+  // The other-items list on screen while a sent order is changed in place
+  // is that order's: its saves name it (useExtrasSave).
+  const extrasSentId = editingSent ? (sessionQuery.data?.id ?? null) : null;
+  const saveExtrasHere = useCallback(
+    (extras: Parameters<typeof saveExtras>[0]) => saveExtras(extras, extrasSentId),
+    [saveExtras, extrasSentId],
+  );
 
   const allSkus = useMemo(() => skusQuery.data ?? [], [skusQuery.data]);
 
@@ -290,7 +297,7 @@ export function OrderPage() {
     editingSent ? i18n.t('order.editSent.done') : mainButtonText,
     () => {
       if (editingSent) {
-        finishEditSent();
+        if (selectedCount > 0) finishEditSent();
         return;
       }
       if (!canSubmit || selectedCount === 0 || submit.isPending || viewingOtherBatch) return;
@@ -305,9 +312,13 @@ export function OrderPage() {
       visible: editingSent
         ? !viewingOtherBatch
         : canSubmit && selectedCount > 0 && !sessionBlocked && !viewingOtherBatch,
+      // A sent order is not left empty: the server refuses the change that
+      // would take its last line (order.errors.sentOrderEmpty) and the row
+      // comes back; until then "Done" waits and says why.
       active: editingSent
-        ? !finishingEdit
+        ? !finishingEdit && selectedCount > 0
         : selectedCount > 0 && !submit.isPending && !sessionBlocked,
+      inactiveHint: editingSent && selectedCount === 0 ? i18n.t('order.editSent.empty') : undefined,
       // 2026-11-14 (owner): a circle on the nav's row; the count of
       // chosen items is its badge, the text its name.
       icon: editingSent ? 'check' : 'send',
@@ -677,7 +688,7 @@ export function OrderPage() {
           // asks for a unit from the list before it saves again.
           initialValue={sessionQuery.data?.extras ?? []}
           isReadOnly={isReadOnly}
-          onSave={saveExtras}
+          onSave={saveExtrasHere}
         />
       ) : null}
 

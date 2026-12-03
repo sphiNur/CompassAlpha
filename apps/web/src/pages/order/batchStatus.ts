@@ -48,3 +48,22 @@ export function canEditSent(
   if (batch.initiatedByMemberId !== myMemberId) return false;
   return !batch.claimedByMemberId || batch.claimedByMemberId === myMemberId;
 }
+
+/**
+ * Changing sent order `sentId` in place ended without the person ending
+ * it. True when a reviewer is the reason: the same order, now picked up by
+ * someone else or already decided. Any other end (the page's order is a
+ * different one now, or this one is a draft again) is not a reviewer's
+ * doing, and the page must not say it was.
+ */
+export function editSentEndedByReview(
+  current: { id: string; status: string; claimedByMemberId?: string | null } | null | undefined,
+  sentId: string,
+  myMemberId: string | null | undefined,
+): boolean {
+  if (!current || current.id !== sentId) return false;
+  if (current.status === 'submitted') {
+    return !!current.claimedByMemberId && current.claimedByMemberId !== myMemberId;
+  }
+  return current.status !== 'draft';
+}

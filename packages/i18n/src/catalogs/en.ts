@@ -1225,6 +1225,7 @@ export const en = {
     'Each change is saved as you make it. Once a reviewer starts on the order, it can no longer be changed here.',
   'order.editSent.done': 'Done',
   'order.editSent.closed': 'A reviewer has started on this order, so it can no longer be changed.',
+  'order.editSent.empty': 'A sent order needs at least one item.',
   'order.toast.submitted': 'Order submitted ✓',
   'order.toast.submitFailedNetwork':
     "Order not submitted — no connection. Tap Submit order again once you're online.",
@@ -1371,6 +1372,8 @@ export const en = {
     "You don't have permission to archive orders. Ask your store manager for access.",
   'order.errors.cannotEditOthersLine': "You can't edit an item someone else added.",
   'order.errors.emptyOrder': 'Add at least one item before submitting.',
+  'order.errors.sentOrderEmpty':
+    'A sent order needs at least one item. If nothing is needed any more, withdraw the order.',
   'order.errors.cannotClaim':
     "You don't have permission to review orders. Ask your store manager for access.",
   // M3.37 (2026-05-19, Wave2 #5): MarkExtraStatus guard rails.
