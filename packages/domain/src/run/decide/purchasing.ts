@@ -53,7 +53,8 @@ export type PurchasingCommand =
       actualQty: string;
       receiptPhotoUrl: string | null;
       storeSplits: StoreSplitCommand[];
-      reason: string;
+      /** 2026-12: optional (was required); '' in the event when none. */
+      reason?: string;
       /** M1.14: revising can also flip payment method (e.g. operator
        *  realised they actually wired the supplier instead of paying
        *  cash). Required so the form always submits the current choice. */
@@ -514,8 +515,10 @@ export function decidePurchasing(
       if (command.runStoreIds) {
         assertStoresWithinRun(state, command.storeSplits, command.runStoreIds);
       }
-      const reason = command.reason.trim();
-      if (!reason) throw validation('run.errors.reviseReasonRequired');
+      // 2026-12: a reason is kept when given and no longer asked for (as
+      // UndoPurchase since 2026-05). The event says who changed what and
+      // when; the figures before it are in the events before it.
+      const reason = (command.reason ?? '').trim();
       if (reason.length > 500) throw validation('run.errors.noteTooLong');
       return [
         {

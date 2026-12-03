@@ -1730,7 +1730,7 @@ export const en = {
     'Reverts this product back to pending so it can be re-recorded. The original purchase record stays in the audit log. Allowed only if no store has received delivery yet.',
   'run.confirm.undoPurchase.bodyAdded':
     'This item was added during purchasing; undoing removes the row from the run. The original purchase record stays in the audit log. Allowed only if no store has received delivery yet.',
-  'run.label.reasonForChange': 'Reason for change',
+  'run.label.reasonForChange': 'Reason for change (optional)',
   'run.label.itemsTotal': 'Goods total',
   'run.label.reasonPlaceholder': 'e.g. price misread on the receipt',
   'run.toast.runPlanned': 'Run planned',
@@ -1873,7 +1873,6 @@ export const en = {
   'run.errors.alreadyConfirmed': 'Cannot recall — store has already confirmed receipt.',
   'run.errors.notPurchasing': 'Run is not in the purchasing phase.',
   'run.errors.deliveryAlreadyProgressed': 'Cannot undo — a store has already received delivery.',
-  'run.errors.reviseReasonRequired': 'Please describe what changed.',
 
   // ── 12. Confirm page (delivery acceptance) ──────────────────────
   'confirm.empty.noItems': 'No items for this store',
