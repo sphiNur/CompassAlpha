@@ -686,6 +686,9 @@ export const zh = {
   // ── 5. Auth errors ─────────────────────────────────────────────
   'auth.errors.botTokenMissing': 'Telegram 登录还没有设置好，请告诉平台管理员。',
   'auth.errors.invalidInitData': 'Telegram 登录校验失败，请重新打开小程序。',
+  'auth.reopen.title': '登录已过期',
+  'auth.reopen.body': 'Telegram 的登录只在打开小程序后的一天内有效。请先关闭，再从聊天里重新打开。',
+  'auth.reopen.close': '关闭小程序',
   'auth.errors.invalidRefresh': '登录已过期，请重新登录。',
   'auth.errors.refreshReplayDetected': '检测到可疑登录活动——此账户所有设备已退出，请重新登录。',
   'auth.errors.refreshChainSwitched':

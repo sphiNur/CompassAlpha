@@ -794,6 +794,10 @@ export const en = {
   'auth.errors.botTokenMissing':
     'Sign-in through Telegram is not set up yet. Tell the platform admin.',
   'auth.errors.invalidInitData': 'Telegram sign-in could not be verified — please reopen the app.',
+  'auth.reopen.title': 'Sign-in has expired',
+  'auth.reopen.body':
+    'Telegram signs the app in for one day after it is opened. Close it, then open it again from the chat.',
+  'auth.reopen.close': 'Close the app',
   'auth.errors.invalidRefresh': 'Your sign-in has expired — please sign in again.',
   'auth.errors.refreshReplayDetected':
     'Suspicious sign-in activity detected — all sessions for this account have been signed out. Please sign in again.',
