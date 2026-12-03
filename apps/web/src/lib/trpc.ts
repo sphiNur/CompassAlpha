@@ -5,6 +5,7 @@ import { useAuthStore, type AuthSession } from '../stores/authStore';
 import { BatchRefused, getLogger, type LogEvent, type TransportOptions } from '@compass/telemetry';
 import { isRefreshRejected, NotAnApiAnswerError } from './networkError';
 import { getTg } from './telegram';
+import { withWriteResults } from './usage';
 
 export const trpc = createTRPCReact<AppRouter>();
 
@@ -595,7 +596,8 @@ export function buildTrpcClient() {
       httpLink({
         url: `${API_URL}/trpc`,
         // Custom fetch: handles Bearer auth + transparent refresh on 401.
-        fetch: authFetch,
+        // Each write's outcome is counted on the way (lib/usage.ts).
+        fetch: withWriteResults(authFetch),
         // M1.20: attach X-Idempotency-Key to opted-in mutations.
         // Queries get no header (idempotent already); non-listed
         // mutations also get none (compatible with older server).

@@ -66,6 +66,8 @@ class Logger {
   /** Bytes of keepalive bodies sent on hide and not answered yet (MWD-01). */
   private keepaliveBytes = 0;
   private storage: KeptStorage | null;
+  /** Run before the send on hide, so what they log goes with it. */
+  private beforeHide = new Set<() => void>();
 
   constructor(config: LoggerConfig) {
     const storage =
@@ -83,11 +85,10 @@ class Logger {
     this.pending = this.takeKept();
     if (typeof window !== 'undefined') {
       window.sessionStorage?.setItem(this.config.storageKey, this.session);
-      // flush() catches its own failures (it requeues or drops the batch).
-      window.addEventListener('pagehide', () => void this.flush(true));
+      window.addEventListener('pagehide', () => this.hide());
       window.addEventListener('online', () => void this.flush());
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden') void this.flush(true);
+        if (document.visibilityState === 'hidden') this.hide();
         // Back in view: the queue in memory is the copy again.
         else this.keep([]);
       });
@@ -97,6 +98,29 @@ class Logger {
 
   setTransport(t: Transport): void {
     this.transport = t;
+  }
+
+  /**
+   * `fn` runs when the page is hidden or going away, before the queue is
+   * sent: a listener of its own would run after the send, and its events
+   * would wait for a next start that a closed Mini App never has.
+   */
+  onHide(fn: () => void): () => void {
+    this.beforeHide.add(fn);
+    return () => this.beforeHide.delete(fn);
+  }
+
+  /** The page is hidden or going away: last words, then the send. */
+  hide(): void {
+    for (const fn of this.beforeHide) {
+      try {
+        fn();
+      } catch {
+        /* one listener must not cost the others their send */
+      }
+    }
+    // flush() catches its own failures (it requeues or drops the batch).
+    void this.flush(true);
   }
 
   getSessionId(): string {
