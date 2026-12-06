@@ -45,6 +45,10 @@ if (compassWindow && !compassWindow.__compassLoggerBooted) {
   logger.setTransport(sendClientLogs);
   reportLastReload();
   startUsage();
+  // Loaded after start (it also reports the device): not needed to draw the
+  // first page, and the startup chunk has a size budget
+  // (scripts/check-entry-budget.ts).
+  void import('../lib/stallWatch').then((m) => m.startStallWatch()).catch(() => undefined);
 
   window.addEventListener('error', (e) => {
     try {
