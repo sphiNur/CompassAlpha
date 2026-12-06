@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, onlineManager, useQueryClient } from '@tanstack/react-query';
 import { ConfirmProvider, ThemeProvider, ToastProvider } from '@compass/ui';
 import { initLogger, getLogger } from '@compass/telemetry';
+import { describeDevice, platformTag } from '../lib/deviceInfo';
+import { startStallWatch } from '../lib/stallWatch';
 import { CLIENT_LOG_BATCH_MAX, CLIENT_LOG_BATCH_MAX_BYTES } from '@compass/contracts/limits';
 import { trpc, buildTrpcClient, sendClientLogs } from '../lib/trpc';
 import { runningBuildId } from '../lib/build';
@@ -36,6 +38,7 @@ const compassWindow = isBrowser ? (window as CompassWindow) : null;
 if (compassWindow && !compassWindow.__compassLoggerBooted) {
   const logger = initLogger({
     appVersion: runningBuildId() ?? 'dev',
+    platform: platformTag(describeDevice()),
     maxBatchEvents: CLIENT_LOG_BATCH_MAX,
     maxBatchBytes: CLIENT_LOG_BATCH_MAX_BYTES,
   });
@@ -45,6 +48,7 @@ if (compassWindow && !compassWindow.__compassLoggerBooted) {
   logger.setTransport(sendClientLogs);
   reportLastReload();
   startUsage();
+  startStallWatch();
 
   window.addEventListener('error', (e) => {
     try {

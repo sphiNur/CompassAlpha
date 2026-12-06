@@ -17,6 +17,8 @@ type KeptStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 interface LoggerConfig {
   appVersion: string;
+  /** What the app runs on, sent as every event's `platform` (32 characters). */
+  platform?: string;
   flushIntervalMs?: number;
   bufferLimit?: number;
   dedupeWindowMs?: number;
@@ -167,6 +169,7 @@ class Logger {
       kind,
       clientTs: Date.now(),
       appVersion: this.config.appVersion,
+      ...(this.config.platform ? { platform: this.config.platform } : {}),
       ...partial,
     };
     const fingerprint = `${kind}|${evt.action ?? ''}|${evt.target ?? ''}|${evt.errorMsg ?? ''}`;
