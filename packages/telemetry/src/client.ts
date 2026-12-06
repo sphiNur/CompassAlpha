@@ -17,6 +17,8 @@ type KeptStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 interface LoggerConfig {
   appVersion: string;
+  /** What the app runs on, sent as every event's `platform` (32 characters). */
+  platform?: string;
   flushIntervalMs?: number;
   bufferLimit?: number;
   dedupeWindowMs?: number;
@@ -118,6 +120,11 @@ class Logger {
    * sent: a listener of its own would run after the send, and its events
    * would wait for a next start that a closed Mini App never has.
    */
+  /** What the app runs on, for every event logged from now on (32 characters). */
+  setPlatform(platform: string): void {
+    this.config.platform = platform.slice(0, 32);
+  }
+
   onHide(fn: () => void): () => void {
     this.beforeHide.add(fn);
     return () => this.beforeHide.delete(fn);
@@ -167,6 +174,7 @@ class Logger {
       kind,
       clientTs: Date.now(),
       appVersion: this.config.appVersion,
+      ...(this.config.platform ? { platform: this.config.platform } : {}),
       ...partial,
     };
     const fingerprint = `${kind}|${evt.action ?? ''}|${evt.target ?? ''}|${evt.errorMsg ?? ''}`;
