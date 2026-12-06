@@ -21,7 +21,6 @@ import {
   DataState,
   EmptyState,
   OfflineState,
-  StickyPageBar,
   useToast,
   SkeletonList,
 } from '@compass/ui';
@@ -437,17 +436,15 @@ export function ConfirmPage() {
   if (!currentStoreId) return <StoreContextEmpty />;
 
   return (
-    /* M3.5: the store-switcher pill moved to SettingsSheet. The sticky
-       strip now only carries the run-date subtitle when there's an
-       active run; without one, no chrome row. */
-    <div className="flex flex-col gap-3 pb-4">
+    // pt-3: under the page's first line. The sticky strip that stood
+    // here, with the store line in it, gave that room until 2026-12-07.
+    <div className="flex flex-col gap-3 pb-4 pt-3">
       {/* 2026-07-30: the receiver is signing for goods at a specific
           store, which the page never named. It was named in Shell's top
-          strip until that strip went (2026-11-15); now here, with the day
-          of the run being received. */}
-      <StickyPageBar className="min-h-7">
-        <PageStoreLine date={activeRun?.runDate} />
-      </StickyPageBar>
+          strip until that strip went (2026-11-15), then in a sticky strip
+          of this page; since 2026-12-07 on the page's first line, beside
+          the Settings button, with the day of the run being received. */}
+      <PageStoreLine date={activeRun?.runDate} />
       <PendingSyncNotice count={pendingChangeCount(offline.pendingEntries)} />
       <div className="flex flex-col gap-3 px-4">
         {runsView.kind === 'error' || (runsView.kind === 'ready' && runsView.stale) ? (

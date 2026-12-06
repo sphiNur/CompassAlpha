@@ -10,8 +10,16 @@
  *
  * A label for everyone. For a person who can switch store it is also the
  * way to the picker that settings already has (StorePickerSection).
+ *
+ * 2026-12-07: drawn on the page's first line, between the section's page
+ * switch and the Settings button (app/shell/ShellHeader.tsx), not on a
+ * line of its own under it. The page still renders this component, with
+ * its day, where and when it has a store to name; the component puts
+ * itself into the first line's box. Outside the shell (no such box) it is
+ * drawn where it stands.
  */
-import { useState } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { IconChevronRight, Sheet } from '@compass/ui';
 import { useAuthStore } from '../stores/authStore';
 import { useDateFormat, useI18n } from '../hooks/useI18n';
@@ -21,6 +29,27 @@ import { storeLineName } from '../lib/storeContext';
 import { StorePickerSection } from './StoreSwitcher';
 
 const LINE = 'min-w-0 truncate text-old-body font-semibold text-[var(--c-fg)]';
+
+/**
+ * The box of the open page's first line. `#main-content` is the page on
+ * screen: the still picture of a neighbour that a swipe shows keeps its
+ * classes but not its ids (app/shell/SwipePager.tsx).
+ */
+const FIRST_LINE = '#main-content .app-lead';
+
+/**
+ * Draws `children` in the first line's box. Nothing on the first render:
+ * the box is looked up once the page is in the document, before the
+ * browser paints, so the line never shows in one place and then the other.
+ */
+function OnFirstLine({ children }: { children: ReactNode }) {
+  const [place, setPlace] = useState<Element | null | undefined>(undefined);
+  useLayoutEffect(() => {
+    setPlace(document.querySelector(FIRST_LINE));
+  }, []);
+  if (place === undefined) return null;
+  return place ? createPortal(children, place) : children;
+}
 
 export function PageStoreLine({
   date,
@@ -43,27 +72,32 @@ export function PageStoreLine({
 
   if (!canSwitch) {
     return (
-      <p data-testid="page-store-line" className={`${LINE} ${className ?? ''}`}>
-        {text}
-      </p>
+      <OnFirstLine>
+        <p data-testid="page-store-line" className={`${LINE} ${className ?? ''}`}>
+          {text}
+        </p>
+      </OnFirstLine>
     );
   }
   return (
     <>
-      <button
-        type="button"
-        data-testid="page-store-line"
-        aria-label={i18n.t('storeSwitcher.aria', { name: text })}
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-        className={`-my-1 flex min-h-11 max-w-full items-center gap-1 self-start text-left ${className ?? ''}`}
-      >
-        <span className={LINE}>{text}</span>
-        <IconChevronRight
-          aria-hidden
-          className="size-4 shrink-0 rotate-90 text-[var(--c-fg-muted)]"
-        />
-      </button>
+      <OnFirstLine>
+        <button
+          type="button"
+          data-testid="page-store-line"
+          aria-label={i18n.t('storeSwitcher.aria', { name: text })}
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+          // -my-1: a 44px tap area in a 36px line, the Settings button's height.
+          className={`-my-1 flex min-h-11 min-w-0 max-w-full items-center gap-1 text-left ${className ?? ''}`}
+        >
+          <span className={LINE}>{text}</span>
+          <IconChevronRight
+            aria-hidden
+            className="size-4 shrink-0 rotate-90 text-[var(--c-fg-muted)]"
+          />
+        </button>
+      </OnFirstLine>
       <Sheet open={open} onOpenChange={setOpen} title={i18n.t('storeSwitcher.title')}>
         <StorePickerSection onClose={() => setOpen(false)} showLabel={false} />
       </Sheet>
