@@ -19,6 +19,7 @@ describe('stallReason', () => {
 
   test('names what looks wrong, the strongest sign first', () => {
     expect(stallReason({ ...calm, transitionMs: 5_000, frameStalls: 2 })).toBe('view-transition');
+    expect(stallReason({ ...calm, transitionSkipped: 'tabs' })).toBe('view-transition-skipped');
     expect(stallReason({ ...calm, frameStalls: 1 })).toBe('no-frames');
     expect(stallReason({ ...calm, maxTimerLagMs: 4_000 })).toBe('busy');
     expect(stallReason({ ...calm, taps: 0 })).toBe('touches-without-taps');

@@ -1,5 +1,5 @@
 /**
- * What the app runs on, logged with every start (`app.boot`) and as the
+ * What the app runs on, logged once per page load (`app.device`) and as the
  * `platform` of every client log (owner, 2026-12-06: a freeze seen on one
  * iPhone only could not be told apart from other devices, because nothing
  * said which phone, system or Telegram each person uses).
@@ -9,6 +9,7 @@
  * iOS does not name the phone model either; the screen size and pixel
  * ratio (402×874 @3 is an iPhone 16 Pro) narrow it down.
  */
+import { getLogger } from '@compass/telemetry';
 import { getTg } from './telegram';
 
 export interface DeviceInfo {
@@ -74,4 +75,19 @@ export function platformTag(d: Pick<DeviceInfo, 'tg' | 'os' | 'osVersion' | 'tgV
     d.tgVersion ? `tg${d.tgVersion}` : null,
   ];
   return parts.filter(Boolean).join(' ').slice(0, 32);
+}
+
+/**
+ * Once per page load, just after start: `app.device` with the full
+ * description, and the short tag on every later client log. Never throws.
+ */
+export function reportDevice(): void {
+  try {
+    const device = describeDevice();
+    const logger = getLogger();
+    logger.setPlatform(platformTag(device));
+    logger.log('info', 'app.device', { data: { ...device } }, { quiet: true });
+  } catch {
+    /* logger not booted */
+  }
 }

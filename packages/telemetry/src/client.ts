@@ -120,6 +120,11 @@ class Logger {
    * sent: a listener of its own would run after the send, and its events
    * would wait for a next start that a closed Mini App never has.
    */
+  /** What the app runs on, for every event logged from now on (32 characters). */
+  setPlatform(platform: string): void {
+    this.config.platform = platform.slice(0, 32);
+  }
+
   onHide(fn: () => void): () => void {
     this.beforeHide.add(fn);
     return () => this.beforeHide.delete(fn);

@@ -7,7 +7,6 @@
  * the logger flushes on an interval and the reload usually wins the race.
  */
 import { getLogger } from '@compass/telemetry';
-import { describeDevice } from './deviceInfo';
 
 const STORAGE_KEY = 'compass.lastReload';
 
@@ -88,7 +87,6 @@ export function reportLastReload(): void {
       ...(record ? { fromBuild: record.fromBuild, msAgo: Date.now() - record.at } : {}),
       textScale: measureTextScale(),
       viewportWidth: window.innerWidth,
-      device: describeDevice(),
     },
   });
 }

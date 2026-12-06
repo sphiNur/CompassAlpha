@@ -9,7 +9,8 @@
  *   page; touches without taps mean something in the page swallowed them;
  * - whether frames were drawn (a requestAnimationFrame probe every 2 s)
  *   and how late the timers ran (a busy main thread);
- * - a view transition still running (lib/viewTransition.ts);
+ * - a view transition still running, or one skipped for running too long
+ *   (`data-vt-at`, `data-vt-skipped`, lib/viewTransition.ts);
  * - when it is reported, what lies at the middle and near the bottom of
  *   the screen, elements made `inert`, open dialogs, and the page's own
  *   pointer-events and overflow.
@@ -18,7 +19,7 @@
  * something looks wrong; nothing is sent while all is well.
  */
 import { getLogger } from '@compass/telemetry';
-import { viewTransitionState } from './viewTransition';
+import { reportDevice } from './deviceInfo';
 
 const PROBE_MS = 2_000;
 /** A frame asked for and not drawn by the next probe counts as a stall. */
@@ -36,11 +37,14 @@ export interface StretchStats {
   maxTimerLagMs: number;
   /** How long the view transition running at the report had run, in ms. */
   transitionMs: number | null;
+  /** A view transition ran too long and was skipped (lib/viewTransition.ts). */
+  transitionSkipped?: string | null;
 }
 
 /** Why this stretch is worth a report; null when nothing looks wrong. */
 export function stallReason(s: StretchStats): string | null {
   if (s.transitionMs !== null && s.transitionMs > 3_000) return 'view-transition';
+  if (s.transitionSkipped) return 'view-transition-skipped';
   if (s.frameStalls > 0) return 'no-frames';
   if (s.maxTimerLagMs > 3_000) return 'busy';
   if (s.touches > 0 && s.taps === 0 && s.visibleMs > 5_000) return 'touches-without-taps';
@@ -89,10 +93,11 @@ export function pageSnapshot(): Record<string, unknown> {
 
 let started = false;
 
-/** Start once, after the logger. Never throws. */
+/** Start once, after the logger; reports the device first (lib/deviceInfo.ts). Never throws. */
 export function startStallWatch(): void {
   if (started || typeof document === 'undefined') return;
   started = true;
+  reportDevice();
   try {
     let since = performance.now();
     let touches = 0;
@@ -132,7 +137,7 @@ export function startStallWatch(): void {
     }, PROBE_MS);
 
     const report = () => {
-      const vt = viewTransitionState();
+      const vtAt = Number(document.documentElement.dataset.vtAt);
       const stats: StretchStats = {
         visibleMs: Math.round(performance.now() - since),
         touches,
@@ -140,9 +145,11 @@ export function startStallWatch(): void {
         frameStalls,
         maxFrameMs: Math.round(maxFrameMs),
         maxTimerLagMs: Math.round(Math.max(0, maxTimerLagMs)),
-        transitionMs: vt?.ms ?? null,
+        transitionMs: vtAt > 0 ? Date.now() - vtAt : null,
+        transitionSkipped: document.documentElement.dataset.vtSkipped ?? null,
       };
       const reason = stallReason(stats);
+      delete document.documentElement.dataset.vtSkipped;
       if (reason) {
         getLogger().log('warn', 'ui.stall', {
           action: reason,

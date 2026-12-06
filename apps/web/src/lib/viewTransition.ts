@@ -11,7 +11,6 @@
  * - `scope` is set as `data-vt` on <html> for the transition's length, so
  *   the CSS names only the elements this transition is about.
  */
-import { getLogger } from '@compass/telemetry';
 import { prefersReducedMotion } from './reducedMotion';
 
 type StartViewTransition = (arg: (() => void) | { update: () => void; types?: string[] }) => {
@@ -24,18 +23,12 @@ type StartViewTransition = (arg: (() => void) | { update: () => void; types?: st
  * scrolls until the Mini App was closed. While a view transition runs the
  * page is drawn from its snapshot and does not take input, so one that
  * never ends looks exactly like that. None should last longer than this:
- * past it the transition is skipped (the new page shows at once) and the
- * event logged, so a stuck one is ended and counted.
+ * past it the transition is skipped (the new page shows at once) and
+ * `data-vt-skipped` set on <html>. `data-vt-at` says since when one runs.
+ * lib/stallWatch.ts reports both (this file stays small: it is in the
+ * startup chunk).
  */
 export const VIEW_TRANSITION_LIMIT_MS = 3_000;
-
-let runningSince: number | null = null;
-let runningScope: string | null = null;
-
-/** The transition running now: its scope and how long it has run; null when none. */
-export function viewTransitionState(): { scope: string | null; ms: number } | null {
-  return runningSince === null ? null : { scope: runningScope, ms: Date.now() - runningSince };
-}
 
 function supportsTypes(): boolean {
   const VT = (globalThis as { ViewTransition?: { prototype: object } }).ViewTransition;
@@ -64,18 +57,9 @@ export function withViewTransition(update: () => void, scope: string, types: str
     update();
     return;
   }
-  runningSince = Date.now();
-  runningScope = scope;
+  root.dataset.vtAt = String(Date.now());
   const watchdog = setTimeout(() => {
-    try {
-      getLogger().log('warn', 'ui.stall', {
-        action: 'view-transition',
-        target: scope,
-        data: { ms: VIEW_TRANSITION_LIMIT_MS, hidden: document.hidden },
-      });
-    } catch {
-      /* logger not booted */
-    }
+    root.dataset.vtSkipped = scope;
     try {
       transition.skipTransition?.();
     } catch {
@@ -85,8 +69,7 @@ export function withViewTransition(update: () => void, scope: string, types: str
   void transition.finished.finally(() => {
     clearTimeout(watchdog);
     if (root.dataset.vt === scope) delete root.dataset.vt;
+    delete root.dataset.vtAt;
     running = false;
-    runningSince = null;
-    runningScope = null;
   });
 }
