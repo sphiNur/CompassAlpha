@@ -730,6 +730,18 @@ export const uz = {
   'next.header.notSentHeld': 'Yuborib boʻlmadi: {n}',
   'next.header.me': 'Men va sozlamalar',
   'next.refused': 'Bu sahifani bu yerda ochib boʻlmaydi.',
+  // P2-04 (2026-12): the words its components say themselves.
+  'next.kit.less': 'Kamroq: {name}',
+  'next.kit.more': 'Koʻproq: {name}',
+  'next.kit.qtyOf': 'Miqdor: {name}',
+  'next.kit.noAmount': 'Summa koʻrsatilmaydi',
+  'next.kit.noQty': 'Miqdor yoʻq',
+  'next.kit.loading': 'Yuklanmoqda',
+  'next.kit.slow': 'Aloqa sekin. Hali yuklanmoqda.',
+  'next.kit.offline': 'Aloqa yoʻq. Bu oxirgi maʼlumot.',
+  'next.kit.offlineSince': 'Aloqa yoʻq · maʼlumot {time} holatiga',
+  'next.kit.failed': 'Yuklab boʻlmadi.',
+  'next.kit.failedCode': 'Administrator uchun kod: {code}',
   'shell.pageNotLoaded.title': 'Bu sahifa hali yuklanmagan',
   'shell.pageNotLoaded.body':
     'Ochish uchun internet kerak. Internet qaytganda oʻzi yuklanadi yoki «Qayta urinish»ni bosing.',

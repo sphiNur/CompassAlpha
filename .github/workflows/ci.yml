@@ -349,6 +349,37 @@ jobs:
           retention-days: 7
 
   # ============ Job 4: a nightly dump restores ============
+  visual:
+    # Roadmap P2-04 (2026-12): the component preview of the new interface
+    # (apps/web/src/next/) compared with the pictures in
+    # tests/e2e/visual/baseline/, and the tap area of every control on it
+    # measured. The script builds the web app and runs the browser inside
+    # the Playwright image of the pinned version, the same one a
+    # developer's `pnpm test:visual` uses: a screenshot depends on the
+    # browser build and the fonts, so both sides use one image.
+    #
+    # Not one of the jobs a release needs green (scripts/lib/provenance.ts):
+    # nobody works in the new interface yet.
+    name: visual (screenshots, tap areas)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: ./.github/actions/setup
+
+      - name: Compare the component preview with its baselines
+        run: pnpm test:visual
+
+      - name: Keep the pictures that differ
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-differences
+          path: tests/e2e/test-results/visual
+          retention-days: 7
+
   restore-drill:
     name: backup and restore drill (Postgres)
     runs-on: ubuntu-latest

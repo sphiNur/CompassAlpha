@@ -4,5 +4,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["*.ts", "tests/**/*.ts", "tutorial/**/*.ts"]
+  "include": ["*.ts", "tests/**/*.ts", "tutorial/**/*.ts", "visual/**/*.ts"]
 }

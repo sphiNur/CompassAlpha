@@ -7,7 +7,8 @@
  * files themselves:
  *
  *   1. Nothing outside `src/next/` imports from it, except the one place
- *      that chooses between the two (app/ShellSwitch.tsx).
+ *      that chooses between the two (app/ShellSwitch.tsx) and the one
+ *      that opens its component preview (app/KitPreviewGate.tsx).
  *   2. `src/next/` imports nothing from the present interface's pages,
  *      frame or components. What it shares with it is below both: `lib/`,
  *      `hooks/`, `stores/` and the workspace packages. `next/legacy/` is
@@ -17,6 +18,9 @@
  *   4. A screen or a kit component does not call the API itself: it uses
  *      a hook from `next/data/`.
  *   5. No file of it is longer than 400 lines.
+ *   6. Its text is in the sizes of its own scale (P2-04).
+ *   7. A screen draws numbers with <Money> and <Qty> and takes its
+ *      buttons from the kit (P2-04).
  */
 import { describe, expect, it } from 'bun:test';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -67,9 +71,16 @@ describe('the line between the two interfaces', () => {
     expect(importsOf(join(SRC, 'app/ShellSwitch.tsx'))).toContain('next/app/NextShell');
   });
 
-  it('1. only app/ShellSwitch.tsx reaches into next/', () => {
-    const reaching = REST.filter((f) => importsOf(f).some((i) => inside(i, 'next'))).map(rel);
-    expect(reaching).toEqual(['app/ShellSwitch.tsx']);
+  it('1. only app/ShellSwitch.tsx and app/KitPreviewGate.tsx reach into next/', () => {
+    const reaching = REST.flatMap((f) =>
+      importsOf(f)
+        .filter((i) => inside(i, 'next'))
+        .map((i) => `${rel(f)} → ${i}`),
+    );
+    expect(reaching.sort()).toEqual([
+      'app/KitPreviewGate.tsx → next/preview/PreviewPage',
+      'app/ShellSwitch.tsx → next/app/NextShell',
+    ]);
   });
 
   it('2. next/ takes nothing from the present pages, frame or components', () => {
@@ -94,6 +105,31 @@ describe('the line between the two interfaces', () => {
       .filter((f) => importsOf(f).some((i) => i === 'lib/trpc' || i.startsWith('@trpc/')))
       .map(rel);
     expect(direct).toEqual([]);
+  });
+
+  it('6. text is in the sizes of the scale, and no other', () => {
+    // packages/ui/tailwind.preset.js, NEXT_FONT_SIZE_SCALE. The present
+    // interface's sizes (text-old-*), Tailwind's own (text-sm, text-lg)
+    // and sizes written out (text-[13px]) stay out.
+    const OTHER = /\btext-(?:old-[a-z0-9-]+|xs|sm|base|lg|[2-9]?xl|\[[0-9.]+(?:px|rem|em)\])/g;
+    const found = NEXT.filter((f) => !isTest(f)).flatMap((f) =>
+      [...code(f).matchAll(OTHER)].map((m) => `${rel(f)}: ${m[0]}`),
+    );
+    expect(found).toEqual([]);
+  });
+
+  it('7. a screen draws its numbers with <Money> and <Qty>, and its buttons from the kit', () => {
+    const SCREENS = NEXT.filter((f) => /^next\/screens\//.test(rel(f)) && !isTest(f));
+    const own = SCREENS.flatMap((f) => {
+      const text = code(f);
+      const hits = [];
+      if (/<button\b/.test(text)) hits.push('<button>');
+      if (/toLocaleString\(|Intl\.NumberFormat|\.toFixed\(/.test(text))
+        hits.push('a number format');
+      if (importsOf(f).some((i) => i === 'lib/format')) hits.push('lib/format');
+      return hits.map((h) => `${rel(f)}: ${h}`);
+    });
+    expect(own).toEqual([]);
   });
 
   it('5. no file of next/ is longer than 400 lines', () => {

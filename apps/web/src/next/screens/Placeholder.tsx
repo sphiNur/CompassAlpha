@@ -3,25 +3,24 @@
  * so, and offers the way back to the present interface, where the work
  * can be done today.
  */
-import { Button, EmptyState } from '@compass/ui';
-import { useI18n } from '../../hooks/useI18n';
 import { useLeaveNext } from '../data/useLeaveNext';
+import { Button, EmptyNote, useWords } from '../kit';
 
 export function Placeholder({ screen }: { screen: string }) {
-  const i18n = useI18n();
+  const words = useWords();
   const { leave, leaving } = useLeaveNext();
   return (
     <div
       data-testid="next-placeholder"
       data-screen={screen}
-      className="flex min-h-full flex-col items-center justify-center px-4 py-8"
+      className="flex min-h-full flex-col items-center justify-center"
     >
-      <EmptyState
-        title={i18n.t('next.placeholder.title')}
-        description={i18n.t('next.placeholder.body')}
+      <EmptyNote
+        title={words.t('next.placeholder.title')}
+        body={words.t('next.placeholder.body')}
         action={
           <Button data-testid="next-back-to-classic" loading={leaving} onClick={leave}>
-            {i18n.t('next.backToClassic')}
+            {words.t('next.backToClassic')}
           </Button>
         }
       />

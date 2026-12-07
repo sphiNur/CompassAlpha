@@ -17,7 +17,7 @@ import {
   IconSettlement,
 } from '@compass/ui';
 import type { CatalogKey } from '@compass/i18n';
-import { useI18n } from '../../hooks/useI18n';
+import { useWords } from '../kit/words';
 import type { BarItem, BarKey } from './access';
 import type { NextRoute } from './routes';
 
@@ -44,7 +44,7 @@ export interface BottomBarProps {
 }
 
 export function BottomBar({ items, active, onGo }: BottomBarProps) {
-  const i18n = useI18n();
+  const i18n = useWords();
   return (
     <nav
       data-testid="next-bar"
@@ -68,16 +68,14 @@ export function BottomBar({ items, active, onGo }: BottomBarProps) {
                 aria-current={current ? 'page' : undefined}
                 onClick={() => onGo(route)}
                 className={
-                  'flex h-14 w-full flex-col items-center justify-center gap-0.5 px-1 ' +
+                  'flex h-dock w-full flex-col items-center justify-center gap-0.5 px-1 ' +
                   (current
                     ? 'font-semibold text-[var(--c-action)]'
                     : 'text-[var(--c-fg-muted)] active:text-[var(--c-fg)]')
                 }
               >
                 <Icon size={24} />
-                <span className="next-bar-label max-w-full truncate text-[13px] leading-4">
-                  {i18n.t(label)}
-                </span>
+                <span className="next-bar-label max-w-full truncate text-bar">{i18n.t(label)}</span>
               </button>
             </li>
           );

@@ -6,8 +6,9 @@
  */
 import { useState } from 'react';
 import { Avatar, IconCheck, IconChevronRight, Sheet } from '@compass/ui';
-import { useI18n } from '../../hooks/useI18n';
 import type { Unsynced } from '../data/useUnsynced';
+import { SyncChip } from '../kit/SyncChip';
+import { useWords } from '../kit/words';
 
 export interface HeaderStore {
   id: string;
@@ -35,14 +36,13 @@ export interface HeaderProps {
 }
 
 const ROUND =
-  'flex h-11 min-w-11 flex-none items-center justify-center rounded-full active:bg-[var(--c-surface-2)]';
+  'press flex h-tap min-w-tap flex-none items-center justify-center rounded-full active:bg-[var(--c-surface-2)]';
 
 export function Header(props: HeaderProps) {
-  const i18n = useI18n();
+  const i18n = useWords();
   const [picking, setPicking] = useState(false);
   const { store, stores, unsynced } = props;
   const canPick = store !== null && stores.length > 1;
-  const notSent = unsynced.waiting + unsynced.held;
 
   return (
     <header
@@ -54,7 +54,7 @@ export function Header(props: HeaderProps) {
         paddingRight: 'calc(var(--app-safe-right, 0px) + 8px)',
       }}
     >
-      <div className="flex h-12 items-center gap-1">
+      <div className="flex h-action items-center gap-1">
         {props.onBack ? (
           <button
             type="button"
@@ -77,61 +77,29 @@ export function Header(props: HeaderProps) {
                   aria-haspopup="dialog"
                   aria-label={i18n.t('next.header.changeStore', { name: store.name })}
                   onClick={() => setPicking(true)}
-                  className="-ms-2 flex h-11 min-w-0 items-center gap-1 rounded-lg px-2 text-base font-semibold active:bg-[var(--c-surface-2)]"
+                  className="press -ms-2 flex h-tap min-w-0 items-center gap-1 rounded-lg px-2 text-head active:bg-[var(--c-surface-2)]"
                 >
                   <span className="truncate">{store.name}</span>
                   <IconChevronRight size={16} className="flex-none rotate-90" />
                 </button>
               ) : (
-                <span data-testid="next-store" className="truncate text-base font-semibold">
+                <span data-testid="next-store" className="truncate text-head">
                   {store.name}
                 </span>
               )}
             </>
           ) : (
-            <h1 data-testid="next-title" className="truncate text-base font-semibold">
+            <h1 data-testid="next-title" className="truncate text-head">
               {props.title}
             </h1>
           )}
           {props.dateText ? (
-            <span data-testid="next-date" className="flex-none text-sm text-[var(--c-fg-muted)]">
+            <span data-testid="next-date" className="flex-none text-sub text-[var(--c-fg-muted)]">
               {props.dateText}
             </span>
           ) : null}
         </div>
-        {notSent > 0 ? (
-          <button
-            type="button"
-            data-testid="next-unsynced"
-            data-held={unsynced.held > 0 ? '' : undefined}
-            aria-label={i18n.t(
-              unsynced.held > 0 ? 'next.header.notSentHeld' : 'next.header.notSent',
-              { n: notSent },
-            )}
-            onClick={props.onOpenUnsynced}
-            className={
-              ROUND +
-              ' gap-1 px-2 text-sm font-semibold ' +
-              (unsynced.held > 0 ? 'text-[var(--c-danger-ink)]' : 'text-[var(--c-warning-fg)]')
-            }
-          >
-            <svg
-              width={18}
-              height={18}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
-            >
-              <path d="M20 12a8 8 0 1 1-2.3-5.6" />
-              <path d="M20 4v5h-5" />
-            </svg>
-            <span aria-hidden>{notSent}</span>
-          </button>
-        ) : null}
+        <SyncChip waiting={unsynced.waiting} held={unsynced.held} onClick={props.onOpenUnsynced} />
         <button
           type="button"
           data-testid="next-avatar"
@@ -160,7 +128,7 @@ export function Header(props: HeaderProps) {
                     setPicking(false);
                     if (s.id !== store.id) props.onPickStore(s.id);
                   }}
-                  className="flex min-h-12 w-full items-center justify-between gap-3 px-4 text-start text-base active:bg-[var(--c-surface-2)]"
+                  className="flex min-h-row w-full items-center justify-between gap-3 px-page text-start text-body active:bg-[var(--c-surface-2)]"
                 >
                   <span className="min-w-0 truncate">{s.name}</span>
                   {s.id === store.id ? (

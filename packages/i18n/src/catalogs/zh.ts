@@ -676,6 +676,18 @@ export const zh = {
   'next.header.notSentHeld': '没能发出：{n}',
   'next.header.me': '我和设置',
   'next.refused': '这个页面在这里打不开。',
+  // P2-04 (2026-12): the words its components say themselves.
+  'next.kit.less': '减少：{name}',
+  'next.kit.more': '增加：{name}',
+  'next.kit.qtyOf': '数量：{name}',
+  'next.kit.noAmount': '金额不显示',
+  'next.kit.noQty': '没有数量',
+  'next.kit.loading': '正在加载',
+  'next.kit.slow': '网络慢，还在加载。',
+  'next.kit.offline': '没有网络。这是上次的数据。',
+  'next.kit.offlineSince': '没有网络 · 数据是 {time} 的',
+  'next.kit.failed': '这里没能加载出来。',
+  'next.kit.failedCode': '给管理员的代码：{code}',
   'shell.pageNotLoaded.title': '这个页面还没下载完',
   'shell.pageNotLoaded.body': '需要联网才能打开。联网后会自动加载，也可以点重试。',
   'shell.offline.body':

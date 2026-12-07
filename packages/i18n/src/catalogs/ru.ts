@@ -734,6 +734,18 @@ export const ru = {
   'next.header.notSentHeld': 'Не удалось отправить: {n}',
   'next.header.me': 'Я и настройки',
   'next.refused': 'Эту страницу здесь открыть нельзя.',
+  // P2-04 (2026-12): the words its components say themselves.
+  'next.kit.less': 'Меньше: {name}',
+  'next.kit.more': 'Больше: {name}',
+  'next.kit.qtyOf': 'Количество: {name}',
+  'next.kit.noAmount': 'Сумма не показана',
+  'next.kit.noQty': 'Нет количества',
+  'next.kit.loading': 'Загрузка',
+  'next.kit.slow': 'Связь медленная. Загрузка продолжается.',
+  'next.kit.offline': 'Нет связи. Это последние данные.',
+  'next.kit.offlineSince': 'Нет связи · данные на {time}',
+  'next.kit.failed': 'Не удалось загрузить.',
+  'next.kit.failedCode': 'Код для администратора: {code}',
   'shell.pageNotLoaded.title': 'Эта страница ещё не загружена',
   'shell.pageNotLoaded.body':
     'Для неё нужна сеть. Она откроется сама, когда появится связь, или нажмите «Повторить».',

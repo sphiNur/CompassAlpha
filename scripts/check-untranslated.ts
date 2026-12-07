@@ -56,6 +56,10 @@ const EXEMPT_FILES: Array<{ match: string; why: string }> = [
     why: 'not shipped to users',
   },
   {
+    match: 'next/preview/',
+    why: "the component preview: made-up samples written out in each language, and its own headings; not the product's copy",
+  },
+  {
     match: 'lib/categoryIcon.ts',
     why: 'fragments matched against category names in every language to pick an icon; never shown',
   },

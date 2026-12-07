@@ -171,7 +171,8 @@ describe('WALK-03: tap areas the pages draw themselves', () => {
     const short: string[] = [];
     for (const [file, src] of tsx()) {
       for (const m of src.matchAll(/<summary\b[^>]*>/g)) {
-        if (!/hit-44|min-h-11|min-h-\[var\(--control-h\)\]/.test(m[0]))
+        // `min-h-tap` is the new interface's name for 44 (tailwind.preset.js, NEXT_SPACING).
+        if (!/hit-44|min-h-11|min-h-tap|min-h-\[var\(--control-h\)\]/.test(m[0]))
           short.push(`${file}: ${m[0]}`);
       }
     }
