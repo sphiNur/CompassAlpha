@@ -62,28 +62,60 @@ export function staysQueued(err: unknown): boolean {
 }
 
 /**
+ * Answers that are about the server, not about the write: its database
+ * could not be reached (COREAPI-15), it is limiting requests, it timed
+ * out, or a gateway could not reach it. The write waits its turn and is
+ * tried again; such an answer never moves it toward being held.
+ *
+ * P2-08 (2026-12): a rate limit and a time-out used to count, so ten
+ * minutes of either deleted a purchase recorded offline.
+ */
+const LATER_CODES: ReadonlySet<string> = new Set([
+  'SERVICE_UNAVAILABLE',
+  'TOO_MANY_REQUESTS',
+  'TIMEOUT',
+  'BAD_GATEWAY',
+  'GATEWAY_TIMEOUT',
+  'CLIENT_CLOSED_REQUEST',
+]);
+
+/**
  * Does this failure say anything about the entry itself? No code means
  * the request never got an answer, UNAUTHORIZED is about the session, and
- * SERVICE_UNAVAILABLE about the server (its database could not be reached,
- * COREAPI-15). None is a reason to move an entry toward being abandoned.
+ * the LATER_CODES about the server. None is a reason to move an entry
+ * toward being held.
  */
 export function countsTowardGiveUp(code: string | undefined): boolean {
-  return code !== undefined && code !== 'UNAUTHORIZED' && code !== 'SERVICE_UNAVAILABLE';
+  return code !== undefined && code !== 'UNAUTHORIZED' && !LATER_CODES.has(code);
 }
 
 /**
- * Does a replay failure move its entry toward being abandoned? As
+ * Did the server (or what stands in front of it) answer "later"? Then the
+ * next try waits longer each time (`waits`, isRetryDue): a flush runs on
+ * every new write, and asking a server that limits requests again at once
+ * keeps it limiting. No answer at all is not this: that is a phone
+ * without a connection, tried again the moment it has one.
+ */
+export function saysLater(err: unknown): boolean {
+  const code = trpcErrorCode(err);
+  if (code !== undefined) return LATER_CODES.has(code);
+  const status = notAnApiAnswerStatus(err);
+  return status !== undefined && (status === 408 || status === 429 || status >= 500);
+}
+
+/**
+ * Does a replay failure move its entry toward being held? As
  * countsTowardGiveUp, and also when something in front of the api
  * answered with an error page (NotAnApiAnswerError): a 413 or a firewall
  * 403 will refuse the entry every time, and it used to hold the whole
- * queue behind it for good, retried every 15 s with no backoff. 408 and
- * 429 say "later", not "never": those stay queued as before.
+ * queue behind it for good, retried every 15 s with no backoff. 408, 429
+ * and a 5xx page (the tunnel to the server is down) say "later", not
+ * "never": those stay in line.
  */
 export function replayCountsTowardGiveUp(err: unknown): boolean {
   const code = trpcErrorCode(err);
   if (code !== undefined) return countsTowardGiveUp(code);
-  const status = notAnApiAnswerStatus(err);
-  return status !== undefined && status !== 408 && status !== 429;
+  return notAnApiAnswerStatus(err) !== undefined && !saysLater(err);
 }
 
 const RETRY_BASE_MS = 5_000;
@@ -191,17 +223,106 @@ export function classifyReplayError(
   return 'retry';
 }
 
-/** Cap on transient retries before an entry is abandoned (mirrors the
- *  server-side outbox worker's MAX_RETRIES). Stops an endlessly-failing
- *  entry from blocking the queue forever. */
+/**
+ * Cap on failed tries before an entry is taken out of the line (mirrors
+ * the server-side outbox worker's MAX_RETRIES). Stops an endlessly
+ * failing entry from blocking the queue for ever. P2-08 (2026-12): such
+ * an entry is HELD, not deleted (engine.ts); the name is from before.
+ */
 export const MAX_REPLAY_RETRIES = 8;
 
 export function shouldGiveUp(retries: number, max: number = MAX_REPLAY_RETRIES): boolean {
   return retries >= max;
 }
 
+/**
+ * How often a held write that kept failing is tried again on its own. A
+ * try that fails leaves it held and holds nothing else up.
+ */
+export const HELD_PROBE_MS = 30 * 60_000;
+
+/**
+ * Is it time to try a held write again without being asked? Only one that
+ * kept failing: the server may have been repaired since. One held because
+ * an earlier write was refused waits for the person. `lastAttemptAt`
+ * absent means the person asked for a retry (engine.ts, retryHeld).
+ */
+export function heldProbeDue(
+  entry: Pick<OutboxEntry, 'heldWhy' | 'lastAttemptAt'>,
+  now: number,
+): boolean {
+  if (entry.lastAttemptAt === undefined) return true;
+  return entry.heldWhy !== 'after-refusal' && now - entry.lastAttemptAt >= HELD_PROBE_MS;
+}
+
+/**
+ * What a queued write is aimed at: the run or the order it belongs to
+ * (`scope`), and the thing in it (`item`; null when the write is about
+ * the whole scope, such as confirming a delivery).
+ */
+export interface WriteTarget {
+  scope: string;
+  item: string | null;
+}
+
+/**
+ * The target of a queued write, read from its input by field name: an
+ * entry may come from another version of the app. Null when the input
+ * names neither a run nor an order; such a write waits for nothing and
+ * nothing waits for it.
+ */
+export function writeTarget(
+  entry: Pick<OutboxEntry, 'clientSeq' | 'procedure' | 'input'>,
+): WriteTarget | null {
+  const input = (entry.input && typeof entry.input === 'object' ? entry.input : {}) as Record<
+    string,
+    unknown
+  >;
+  const text = (key: string) => (typeof input[key] === 'string' ? (input[key] as string) : null);
+  const runId = text('runId');
+  if (runId) {
+    // An expense is on its own: it neither waits for an item nor holds one up.
+    if (entry.procedure === 'run.addExpense') {
+      return { scope: `run:${runId}`, item: `#${entry.clientSeq}` };
+    }
+    return { scope: `run:${runId}`, item: text('skuId') };
+  }
+  const order = text('storeId') ?? text('sessionId');
+  if (!order) return null;
+  const item =
+    text('skuId') ??
+    (typeof input.extraIndex === 'number'
+      ? `extra:${input.extraIndex}`
+      : Array.isArray(input.extras)
+        ? 'extras'
+        : null);
+  return { scope: `order:${order}`, item };
+}
+
+/**
+ * Must `target` wait behind a held write aimed at `held`? In the same run
+ * or order, a write to the same item, and any write when either is about
+ * the whole scope: a delivery is not confirmed while a purchase of that
+ * run is not sent, and nothing follows an unsent confirmation.
+ */
+export function waitsBehind(target: WriteTarget | null, held: readonly WriteTarget[]): boolean {
+  if (!target) return false;
+  return held.some(
+    (h) =>
+      h.scope === target.scope &&
+      (h.item === null || target.item === null || h.item === target.item),
+  );
+}
+
 /** A queued write as a page needs it to show it as pending. */
-export type PendingWrite = Pick<OutboxEntry, 'clientSeq' | 'procedure' | 'input' | 'enqueuedAt'>;
+export type PendingWrite = Pick<OutboxEntry, 'clientSeq' | 'procedure' | 'input' | 'enqueuedAt'> & {
+  /**
+   * Not being sent on its own any more (P2-08): held, or waiting behind a
+   * held write to the same thing. Shown as "could not be sent", with
+   * Retry and Discard.
+   */
+  held?: boolean;
+};
 
 /**
  * Same queued writes as before? An entry's clientSeq is unique and its
@@ -212,5 +333,29 @@ export type PendingWrite = Pick<OutboxEntry, 'clientSeq' | 'procedure' | 'input'
  * re-rendered every page that overlays pending writes (P-3).
  */
 export function samePendingWrites(a: readonly PendingWrite[], b: readonly PendingWrite[]): boolean {
-  return a.length === b.length && a.every((e, i) => e.clientSeq === b[i]?.clientSeq);
+  return (
+    a.length === b.length &&
+    a.every((e, i) => e.clientSeq === b[i]?.clientSeq && !!e.held === !!b[i]?.held)
+  );
+}
+
+/**
+ * Which of these queued writes are not being sent on their own: the held
+ * ones, and those waiting behind a held write to the same thing. Entries
+ * oldest first.
+ */
+export function heldSeqs(
+  entries: ReadonlyArray<Pick<OutboxEntry, 'clientSeq' | 'procedure' | 'input' | 'heldAt'>>,
+): Set<number> {
+  const held: WriteTarget[] = [];
+  const seqs = new Set<number>();
+  for (const entry of entries) {
+    const target = writeTarget(entry);
+    // One that waits is waited behind in turn, so nothing overtakes it.
+    if (entry.heldAt !== undefined || waitsBehind(target, held)) {
+      seqs.add(entry.clientSeq);
+      if (target) held.push(target);
+    }
+  }
+  return seqs;
 }

@@ -12,10 +12,12 @@
  * Rules:
  *   - only the procedures in PERSISTED_QUERIES, only successful data,
  *     nothing older than MAX_AGE_MS;
- *   - tagged with its owner (user + organisation) and the running build;
- *     a copy that belongs to someone else, another organisation or
- *     another deploy is thrown away unread, and signing out or switching
- *     organisation deletes it;
+ *   - tagged with its owner (user + organisation) and the version of the
+ *     answers' shape (OFFLINE_COPY_VERSION); a copy that belongs to
+ *     someone else, another organisation or another shape is thrown away
+ *     unread, and signing out or switching organisation deletes it;
+ *   - a copy saved by another build of the app is shown, and dropped the
+ *     moment a page fails to draw (dropUnprovenCopy);
  *   - writes never come from here — the outbox does that.
  */
 import { dehydrate, hydrate, type DehydratedState, type QueryClient } from '@tanstack/react-query';
@@ -33,6 +35,24 @@ import { runningBuildId } from './build';
 import type { QueryPath } from './trpcPaths';
 
 const STORAGE_KEY = 'queryCache:v1';
+
+/**
+ * The version of the shape of the persisted answers (P2-08, 2026-12).
+ *
+ * The copy used to be bound to the build: every deploy threw it away, so
+ * the first start after one had no "last loaded content" to draw, online
+ * or offline, and there are several deploys on a working day. Most
+ * deploys do not change what these answers look like.
+ *
+ * BUMP THIS when a deploy changes the answer of a query in
+ * PERSISTED_QUERIES so that a page could not be drawn from an older copy:
+ * a field the page reads was added, renamed, removed or changed type. A
+ * field nobody reads from an old copy, or a new optional one the page
+ * reads with a fallback, needs no bump.
+ *
+ * A change that was missed is caught at run time: see dropUnprovenCopy.
+ */
+export const OFFLINE_COPY_VERSION = 1;
 /** A copy older than this is not shown: a day's work, plus a night. */
 export const MAX_AGE_MS = 36 * 60 * 60 * 1000;
 /** Coalesce a burst of query updates into one IndexedDB write. */
@@ -164,21 +184,57 @@ export function mergeForSave(
 
 export interface PersistedCache {
   owner: string;
+  /** The build that saved it. Another build's copy is shown, but unproven. */
   build: string;
+  /** OFFLINE_COPY_VERSION when it was saved. Absent on a copy from before P2-08. */
+  version?: number;
   savedAt: number;
   state: DehydratedState;
 }
 
-/** May this saved copy be shown to `owner` running `build` right now? */
+/**
+ * May this saved copy be shown to `owner` right now? Its answers must
+ * have the shape this build draws (`version`); which build saved it does
+ * not matter any more. A copy from before versions existed was bound to
+ * its build, and is not shown.
+ */
 export function isRestorable(
-  saved: Pick<PersistedCache, 'owner' | 'build' | 'savedAt'> | undefined | null,
+  saved: Pick<PersistedCache, 'owner' | 'build' | 'version' | 'savedAt'> | undefined | null,
   owner: string | null,
-  build: string,
+  version: number,
   now: number,
 ): boolean {
   if (!saved || !owner) return false;
-  if (saved.owner !== owner || saved.build !== build) return false;
+  if (saved.owner !== owner || saved.version !== version) return false;
   return now - saved.savedAt <= MAX_AGE_MS;
+}
+
+/**
+ * Set while the copy put back at start was saved by another build and no
+ * page has failed on it: its answers are taken to have the shape this
+ * build draws, on the word of OFFLINE_COPY_VERSION.
+ */
+let unproven: { queryClient: QueryClient; storage: CacheStorage } | null = null;
+
+/**
+ * A page failed to draw. If the copy on screen came from another build,
+ * the copy is the first suspect (a change of shape nobody bumped the
+ * version for): forget it, drop the restored answers that have not been
+ * loaded again since, and say so, so the page can be drawn once more from
+ * what the server sends. True at most once per start.
+ */
+export function dropUnprovenCopy(): boolean {
+  if (!unproven) return false;
+  const { queryClient, storage } = unproven;
+  unproven = null;
+  for (const saved of remembered.values()) {
+    const live = queryClient.getQueryCache().get(saved.queryHash);
+    if (live && live.state.dataUpdatedAt === saved.state.dataUpdatedAt) {
+      queryClient.removeQueries({ queryKey: saved.queryKey, exact: true });
+    }
+  }
+  void clearPersistedQueries(storage);
+  return true;
 }
 
 /** The running deploy (index.html's build meta); 'dev' without one. */
@@ -205,7 +261,7 @@ export async function restoreQueryCache(
   }
   if (!saved) return;
   const now = Date.now();
-  if (!isRestorable(saved, owner, runningBuild(), now)) {
+  if (!isRestorable(saved, owner, OFFLINE_COPY_VERSION, now)) {
     void clearPersistedQueries(storage);
     return;
   }
@@ -215,11 +271,13 @@ export async function restoreQueryCache(
   hydrate(queryClient, { mutations: [], queries });
   remembered = new Map(queries.map((q) => [q.queryHash, q]));
   rememberedOwner = owner;
+  unproven = saved.build === runningBuild() ? null : { queryClient, storage };
 }
 
 export async function clearPersistedQueries(storage: CacheStorage = keyval): Promise<void> {
   remembered = new Map();
   rememberedOwner = null;
+  unproven = null;
   try {
     await storage.remove(STORAGE_KEY);
   } catch {
@@ -258,7 +316,13 @@ export function startQueryPersistence(
     remembered = mergeForSave(remembered, current.queries, now);
     rememberedOwner = owner;
     const state: DehydratedState = { mutations: [], queries: [...remembered.values()] };
-    const entry: PersistedCache = { owner, build: runningBuild(), savedAt: now, state };
+    const entry: PersistedCache = {
+      owner,
+      build: runningBuild(),
+      version: OFFLINE_COPY_VERSION,
+      savedAt: now,
+      state,
+    };
     void storage.set(STORAGE_KEY, entry).catch(() => {
       /* quota or IndexedDB unavailable: offline reads just won't have it */
     });

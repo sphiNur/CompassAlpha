@@ -23,7 +23,6 @@ import { useOfflineQueue } from '../hooks/useOfflineQueue';
 import { isLikelyNetworkError } from '../lib/networkError';
 import { errorTextOf } from '../lib/errorText';
 import { PendingSyncNotice } from '../components/PendingSyncNotice';
-import { pendingChangeCount } from '../lib/pendingChanges';
 import { refetchFailedQueries } from '../hooks/useRefetchFailedOnReconnect';
 import {
   useDateFormat,
@@ -553,7 +552,12 @@ export function OrderPage() {
         </div>
       ) : null}
       {/* ORD-3 (2026-10-30): changes waiting in the outbox were invisible. */}
-      <PendingSyncNotice count={pendingChangeCount(offline.pendingEntries)} saving={offline.savingSlow} />
+      <PendingSyncNotice
+        entries={offline.pendingEntries}
+        saving={offline.savingSlow}
+        onRetry={offline.retryHeld}
+        onDiscard={offline.discardHeld}
+      />
       {rejected ? (
         <div className="px-4 pt-3">
           <RejectedBatchNotice batch={rejected} onOpen={selectBatch} />

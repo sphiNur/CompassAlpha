@@ -16,6 +16,8 @@ const catalog: Record<string, string> = {
   'run.errors.storeItemsUnchecked': '2 lines still to check',
   'order.errors.staleOfflineEdit': 'That day is over; the change was not saved',
   'offline.drop.detail': 'It was: {what}.',
+  'offline.held.withAction': '{action} could not be sent yet; it is kept',
+  'offline.held.generic': 'A saved change could not be sent yet; it is kept',
 };
 const t = (key: string, values?: Record<string, string | number>) => {
   const text = catalog[key] ?? key;
@@ -70,15 +72,29 @@ describe('offlineDropText (RE-DLV-4 / R2-DLV-3)', () => {
         message: 'run.errors.somethingUnknown',
       }),
     ).toBe('Confirm receipt did not sync — please check');
-    expect(offlineDropText(t, { procedure: 'run.confirmStore', reason: 'gaveup' })).toBe(
+    expect(offlineDropText(t, { procedure: 'run.confirmStore', reason: 'stale' })).toBe(
       'Confirm receipt did not sync — please check',
     );
   });
 
   test('a procedure this page does not know keeps the generic copy', () => {
-    expect(offlineDropText(t, { procedure: 'order.adjustItem', reason: 'gaveup' })).toBe(
+    expect(offlineDropText(t, { procedure: 'order.adjustItem', reason: 'stale' })).toBe(
       'A saved change did not sync',
     );
+  });
+
+  // P2-08 (2026-12): a write that kept failing is kept, and the notice
+  // says so instead of "dropped".
+  test('a held write is said to be kept, not dropped', () => {
+    expect(offlineDropText(t, { procedure: 'run.confirmStore', reason: 'held' })).toBe(
+      'Confirm receipt could not be sent yet; it is kept',
+    );
+    expect(offlineDropText(t, { procedure: 'order.adjustItem', reason: 'held' })).toBe(
+      'A saved change could not be sent yet; it is kept',
+    );
+    expect(
+      offlineDropText(t, { procedure: 'run.confirmStore', reason: 'held' }, 'Rice 4 × 12,000'),
+    ).toBe('Confirm receipt could not be sent yet; it is kept It was: Rice 4 × 12,000.');
   });
 
   test('an order change from a day that is over says so (CMP-FE-3, was OrderPage)', () => {
@@ -146,9 +162,9 @@ describe('what a dropped write was', () => {
 
   test('the notice gets the detail as its own sentence', () => {
     expect(
-      offlineDropText(t, { procedure: 'run.confirmStore', reason: 'gaveup' }, 'Rice 4 × 12,000'),
+      offlineDropText(t, { procedure: 'run.confirmStore', reason: 'stale' }, 'Rice 4 × 12,000'),
     ).toBe('Confirm receipt did not sync — please check It was: Rice 4 × 12,000.');
-    expect(offlineDropText(t, { procedure: 'run.confirmStore', reason: 'gaveup' }, null)).toBe(
+    expect(offlineDropText(t, { procedure: 'run.confirmStore', reason: 'stale' }, null)).toBe(
       'Confirm receipt did not sync — please check',
     );
   });

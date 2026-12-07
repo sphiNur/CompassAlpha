@@ -70,6 +70,12 @@ function offlineDropSentence(
   // over says so (was OrderPage's own drop handler before CMP-FE-3).
   if (info.message === 'order.errors.staleOfflineEdit') return t('order.errors.staleOfflineEdit');
   const actionKey = actionKeyByName[info.procedure];
+  // P2-08: kept, not dropped, and said so.
+  if (info.reason === 'held') {
+    return actionKey
+      ? t('offline.held.withAction', { action: t(actionKey) })
+      : t('offline.held.generic');
+  }
   if (!actionKey) return t('run.toast.syncFailed');
   const action = t(actionKey);
   // A key this build does not know is not shown (isErrorKey). The
@@ -91,7 +97,7 @@ function offlineDropSentence(
  */
 export function offlineDropToastOptions(
   gotIt: string,
-  /** Refresh for a stale version (UX-22), or Retry for a write given up on (plan 2.4). */
+  /** Refresh for a stale version (UX-22), or Retry for a held write (plan 2.4, P2-08). */
   refresh?: { label: string; onClick: () => void },
 ): {
   tone: 'danger';
