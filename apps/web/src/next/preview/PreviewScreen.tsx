@@ -48,6 +48,7 @@ export function PreviewScreen({ s, day }: { s: Samples; day: string }) {
       onOpenMe={() => {}}
       topInset="var(--app-safe-top, 0px)"
       bar={BAR}
+      badges={{ today: 2, receive: 1 }}
       activeBar="order"
       onGo={() => {}}
     >

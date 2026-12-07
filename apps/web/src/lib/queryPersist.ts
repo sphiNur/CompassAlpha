@@ -89,6 +89,8 @@ export const PERSISTED_QUERIES: ReadonlySet<string> = new Set<QueryPath>([
   'system.appConfig',
   // S2 (2026-11-13): the badges, and the Review landing on a cold start.
   'nav.counts',
+  // P2-05 (2026-12): what waits for the person, in the new interface.
+  'home.today',
   'order.todaySession',
   'order.todayBatches',
   'order.pendingList',

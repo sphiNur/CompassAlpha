@@ -59,6 +59,8 @@ describe('re-open refresh (COREWEB2-08)', () => {
         ['run'],
         ['report'],
         ['nav'],
+        // P2-05: what waits for the person, in the new interface.
+        ['home'],
         ['admin'],
         ['catalog'],
         ['attendance'],

@@ -20,6 +20,7 @@ import type { CatalogKey } from '@compass/i18n';
 import { useWords } from '../kit/words';
 import type { BarItem, BarKey } from './access';
 import type { NextRoute } from './routes';
+import { badgeText, type Badges } from './todos';
 
 type Icon = ComponentType<SVGProps<SVGSVGElement> & { size?: number }>;
 
@@ -40,10 +41,12 @@ export interface BottomBarProps {
   items: readonly BarItem[];
   /** The item the screen belongs to; null when it belongs to none. */
   active: BarKey | null;
+  /** How many things wait behind an item (P2-05); none is no number. */
+  badges?: Badges;
   onGo(route: NextRoute): void;
 }
 
-export function BottomBar({ items, active, onGo }: BottomBarProps) {
+export function BottomBar({ items, active, badges, onGo }: BottomBarProps) {
   const i18n = useWords();
   return (
     <nav
@@ -60,12 +63,17 @@ export function BottomBar({ items, active, onGo }: BottomBarProps) {
         {items.map(({ key, route }) => {
           const { Icon, label } = BAR_LOOK[key];
           const current = key === active;
+          const waiting = badges?.[key] ?? 0;
+          const name = i18n.t(label);
           return (
             <li key={key} className="min-w-0 flex-1">
               <button
                 type="button"
                 data-testid={`next-bar-${key}`}
                 aria-current={current ? 'page' : undefined}
+                aria-label={
+                  waiting > 0 ? `${name}, ${i18n.t('next.waiting', { n: waiting })}` : undefined
+                }
                 onClick={() => onGo(route)}
                 className={
                   'flex h-dock w-full flex-col items-center justify-center gap-0.5 px-1 ' +
@@ -74,8 +82,19 @@ export function BottomBar({ items, active, onGo }: BottomBarProps) {
                     : 'text-[var(--c-fg-muted)] active:text-[var(--c-fg)]')
                 }
               >
-                <Icon size={24} />
-                <span className="next-bar-label max-w-full truncate text-bar">{i18n.t(label)}</span>
+                <span className="relative flex">
+                  <Icon size={24} />
+                  {waiting > 0 ? (
+                    <span
+                      aria-hidden
+                      data-testid={`next-bar-badge-${key}`}
+                      className="absolute -end-3 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--c-action)] px-1 text-bar font-semibold tabular-nums text-[var(--c-action-fg)]"
+                    >
+                      {badgeText(waiting)}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="next-bar-label max-w-full truncate text-bar">{name}</span>
               </button>
             </li>
           );

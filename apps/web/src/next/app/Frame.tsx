@@ -9,17 +9,23 @@ import type { BarItem, BarKey } from './access';
 import { BottomBar } from './BottomBar';
 import { Header, type HeaderProps } from './Header';
 import type { NextRoute } from './routes';
+import type { Badges } from './todos';
 
 export interface FrameProps extends HeaderProps {
   /** Changes when the screen does: the page scrolls back to its top. */
   screenKey: string;
   bar: readonly BarItem[];
   activeBar: BarKey | null;
+  /** The numbers on the bar (P2-05). */
+  badges?: Badges;
+  /** A line under the first one: no connection, and from when the data is. */
+  notice?: ReactNode;
   onGo(route: NextRoute): void;
   children: ReactNode;
 }
 
-export function Frame({ screenKey, bar, activeBar, onGo, children, ...header }: FrameProps) {
+export function Frame(props: FrameProps) {
+  const { screenKey, bar, activeBar, badges, notice, onGo, children, ...header } = props;
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);
   // A new screen starts at its top, and is where a screen reader goes on.
@@ -38,6 +44,7 @@ export function Frame({ screenKey, bar, activeBar, onGo, children, ...header }: 
       className="flex h-full flex-col bg-[var(--c-bg)] text-[var(--c-fg)]"
     >
       <Header {...header} />
+      {notice}
       <main
         ref={main}
         id="main-content"
@@ -55,7 +62,9 @@ export function Frame({ screenKey, bar, activeBar, onGo, children, ...header }: 
       >
         {children}
       </main>
-      {bar.length > 1 ? <BottomBar items={bar} active={activeBar} onGo={onGo} /> : null}
+      {bar.length > 1 ? (
+        <BottomBar items={bar} active={activeBar} badges={badges} onGo={onGo} />
+      ) : null}
     </div>
   );
 }

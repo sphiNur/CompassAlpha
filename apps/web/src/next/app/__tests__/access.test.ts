@@ -201,6 +201,8 @@ describe('the lit bar item and Back', () => {
     // The lead opens Me from the picture in the first line.
     expect(litBarKey(lead, A, { name: 'me' })).toBeNull();
     expect(upFrom(lead, A, { name: 'me' })).toEqual({ name: 'today' });
+    // From the list of changes not sent, one step up is Me all the same.
+    expect(upFrom(lead, A, { name: 'meSync' })).toEqual({ name: 'me' });
     // And a store's order page from Today.
     expect(litBarKey(lead, A, { name: 'order', storeId: A })).toBeNull();
     expect(upFrom(lead, A, { name: 'order', storeId: A })).toEqual({ name: 'today' });

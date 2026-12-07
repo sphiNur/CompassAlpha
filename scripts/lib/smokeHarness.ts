@@ -532,6 +532,33 @@ export async function stubSignIn(
     settlementDue: null,
     faceEnrollPending: null,
   });
+  // home.today (P2-05): what waits for the person, in the second interface.
+  await stubTrpc(context, 'home.today', {
+    at: new Date().toISOString(),
+    todos: smokeTodos(session),
+  });
+}
+
+/**
+ * Two things that wait, for the second interface's Today and the numbers
+ * on its bar: the daily close of the person's first store, and a purchase
+ * to start.
+ */
+export function smokeTodos(session: Session): RouterOutputs['home']['today']['todos'] {
+  const store = session.stores[0];
+  return [
+    { kind: 'buy' as const, orders: 2, stores: 1, estimate: null },
+    ...(store
+      ? [
+          {
+            kind: 'dayclose' as const,
+            storeId: store.id,
+            storeName: store.name,
+            date: '2026-12-07',
+          },
+        ]
+      : []),
+  ];
 }
 
 const NO_PAGES = {
