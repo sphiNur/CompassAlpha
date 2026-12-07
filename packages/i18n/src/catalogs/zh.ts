@@ -1317,6 +1317,13 @@ export const zh = {
   'offline.drop.generic':
     '「{action}」没发出去，手机上的这条已作废。打开这一项看看，需要的话重新录一次。',
   'offline.drop.detail': '内容：{what}。',
+  'offline.held.withAction': '「{action}」还没发出去。这条记录留在手机上，稍后会再试。',
+  'offline.held.generic': '有一笔存在手机上的操作还没发出去。它留在手机上，稍后会再试。',
+  'offline.held.count': '{n} 项修改没能发出去',
+  'offline.held.discard': '放弃',
+  'offline.held.discardTitle': '放弃 {n} 项没发出去的修改？',
+  'offline.held.discardBody':
+    '这些修改一直没有发出去。放弃以后手机上也不再保留，还需要的话要重新录入。',
   'confirm.final.title': '确认本店收货？',
   'confirm.final.part.ok': '正常 {n} 项',
   'confirm.final.part.short': '数量不足 {n} 项',

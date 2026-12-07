@@ -1483,6 +1483,15 @@ export const uz = {
   'offline.drop.generic':
     '«{action}» yuborilmadi va bekor qilindi. Shu mahsulotni ochib, kerak boʻlsa qayta kiriting.',
   'offline.drop.detail': 'Nima edi: {what}.',
+  'offline.held.withAction':
+    '«{action}» hali yuborilmadi. Yozuv telefonda saqlangan, keyinroq yana urinib koʻramiz.',
+  'offline.held.generic':
+    'Telefonda saqlangan oʻzgarish hali yuborilmadi. U saqlangan, keyinroq yana urinib koʻramiz.',
+  'offline.held.count': '{n} ta oʻzgarish yuborilmadi',
+  'offline.held.discard': 'Oʻchirish',
+  'offline.held.discardTitle': 'Yuborilmagan {n} ta oʻzgarish oʻchirilsinmi?',
+  'offline.held.discardBody':
+    'Ular yuborilmagan. Oʻchirilgach, telefonda ham qolmaydi; kerak boʻlsa, qaytadan kiriting.',
   'confirm.final.title': 'Bu doʻkon uchun qabulni tasdiqlaysizmi?',
   'confirm.final.part.ok': 'Yaxshi: {n}',
   'confirm.final.part.short': 'Kam: {n}',

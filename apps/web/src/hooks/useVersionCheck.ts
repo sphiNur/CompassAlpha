@@ -20,7 +20,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { getSheetCount, useToast } from '@compass/ui';
 import { useI18n } from './useI18n';
 import { runningBuildId } from '../lib/build';
-import { waitingWriteCount } from '../lib/outbox/engine';
 import { reloadApp } from '../lib/reload';
 import { versionCheck } from '../lib/versionCheck';
 
@@ -56,7 +55,14 @@ export function useVersionCheck(): void {
       // Review COREWEB2-22: this session's own waiting writes. The whole
       // outbox also holds other people's (kept for their own session for
       // up to a week), which held the background update back as long.
-      queuedWrites: waitingWriteCount,
+      // P2-08: the outbox is loaded after start (App.tsx). If it cannot be
+      // loaded there is nothing here to wait for: the writes are in
+      // IndexedDB, and a reload keeps them.
+      queuedWrites: () =>
+        import('../lib/outbox/engine').then(
+          (m) => m.waitingWriteCount(),
+          () => 0,
+        ),
       openSheets: () => getSheetCount(),
       mutationsInFlight: () => latest.current.queryClient.isMutating(),
       prompt(reload) {

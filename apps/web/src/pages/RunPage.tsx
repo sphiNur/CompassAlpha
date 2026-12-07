@@ -57,7 +57,6 @@ import { usePageMenu } from '../components/PageMenuContext';
 import { useOfflineQueue } from '../hooks/useOfflineQueue';
 import { pollWhenOffline, useRealtimeLive } from '../hooks/useRealtime';
 import { PendingSyncNotice } from '../components/PendingSyncNotice';
-import { pendingChangeCount } from '../lib/pendingChanges';
 import { currencyOf, formatMoney } from '../lib/format';
 import { runStepLabel } from '../lib/statusLabels/run';
 import { useCanSeePrices } from '../hooks/useStorePermission';
@@ -1231,7 +1230,11 @@ export function RunPage() {
       </div>
 
       {/* BUY-8 (2026-10-30): purchases saved offline used to look unsaved. */}
-      <PendingSyncNotice count={pendingChangeCount(offline.pendingEntries)} />
+      <PendingSyncNotice
+        entries={offline.pendingEntries}
+        onRetry={offline.retryHeld}
+        onDiscard={offline.discardHeld}
+      />
 
       {/* 2026-10-21 CA-04: run switcher. Shown once there is more than one
           open run (one being bought + earlier ones still delivering), or

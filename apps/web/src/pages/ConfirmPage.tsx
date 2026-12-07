@@ -33,7 +33,6 @@ import { usePhotoUploader } from '../hooks/usePhotoUploader';
 import { useOfflineQueue } from '../hooks/useOfflineQueue';
 import { useQueueOnNetworkError } from '../hooks/useOfflineWrite';
 import { PendingSyncNotice } from '../components/PendingSyncNotice';
-import { pendingChangeCount } from '../lib/pendingChanges';
 import { overlayPendingWrites, pendingStoreIds, withData } from './runs/lib/pendingOverlay';
 import { StoreContextEmpty } from '../components/NoStoreYet';
 import { useStoreContext } from '../hooks/useStoreContext';
@@ -444,7 +443,11 @@ export function ConfirmPage() {
           </span>
         </StickyPageBar>
       ) : null}
-      <PendingSyncNotice count={pendingChangeCount(offline.pendingEntries)} />
+      <PendingSyncNotice
+        entries={offline.pendingEntries}
+        onRetry={offline.retryHeld}
+        onDiscard={offline.discardHeld}
+      />
       <div className="flex flex-col gap-3 px-4">
         {runsView.kind === 'error' || (runsView.kind === 'ready' && runsView.stale) ? (
           <Banner

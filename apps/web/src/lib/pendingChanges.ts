@@ -10,6 +10,25 @@ const TARGET_KEYS = ['skuId', 'sessionId', 'storeId', 'runId', 'expenseId'] as c
 export function pendingChangeCount(
   entries: readonly { clientSeq: number; procedure: string; input: unknown }[],
 ): number {
+  return changeCount(entries);
+}
+
+/**
+ * P2-08 (2026-12): the same count, apart for the changes still on their
+ * way (`waiting`) and those that could not be sent and are no longer
+ * tried on their own (`held`). A target with both counts as held.
+ */
+export function pendingChangeCounts(
+  entries: readonly { clientSeq: number; procedure: string; input: unknown; held?: boolean }[],
+): { waiting: number; held: number } {
+  const total = changeCount(entries);
+  const held = changeCount(entries.filter((e) => e.held));
+  return { waiting: total - held, held };
+}
+
+function changeCount(
+  entries: readonly { clientSeq: number; procedure: string; input: unknown }[],
+): number {
   const keys = new Set<string>();
   for (const e of entries) {
     const input = (e.input && typeof e.input === 'object' ? e.input : {}) as Record<string, unknown>;
