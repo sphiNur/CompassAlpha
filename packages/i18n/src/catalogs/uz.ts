@@ -1511,6 +1511,11 @@ export const uz = {
   'offline.held.discardTitle': 'Yuborilmagan {n} ta oʻzgarish oʻchirilsinmi?',
   'offline.held.discardBody':
     'Ular yuborilmagan. Oʻchirilgach, telefonda ham qolmaydi; kerak boʻlsa, qaytadan kiriting.',
+  // 2026-12: a change that has waited long says for how long, and what to do.
+  'offline.long.minutes': '{n} ta oʻzgarish {t} daqiqadan beri yuborilmadi',
+  'offline.long.hours': '{n} ta oʻzgarish {t} soatdan beri yuborilmadi',
+  'offline.long.advice':
+    'Ular shu telefonda saqlanmoqda. Boshqa ilovalarda internet ishlayotgan boʻlsa, ilovani yopib, qaytadan oching.',
   'confirm.final.title': 'Bu doʻkon uchun qabulni tasdiqlaysizmi?',
   'confirm.final.part.ok': 'Yaxshi: {n}',
   'confirm.final.part.short': 'Kam: {n}',
