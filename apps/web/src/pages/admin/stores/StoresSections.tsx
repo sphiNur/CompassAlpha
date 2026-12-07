@@ -43,6 +43,7 @@ import type { StoreFocus, StoreSub } from '../../../stores/navStore';
 import { PeopleSection } from '../people';
 import { StoreInventoryTab } from './inventory/StoreInventoryTab';
 import { StoreTimeZoneSelect } from './StoreTimeZoneSelect';
+import { StoreUiVariantSwitch } from '../UiVariantControls';
 import { StoreSalesPanel } from '../../../components/sales/StoreSalesPanel';
 import { SheetForm } from '../../../components/SheetForm';
 
@@ -657,6 +658,11 @@ function StoreSettingsTab({ storeId, onLeave }: { storeId: string; onLeave: () =
           checked={draft.isActive}
           onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })}
         />
+      ) : null}
+      {/* P2-02: which interface this store's people are shown. Saved at
+          once, apart from the form above. */}
+      {isOrgAdmin ? (
+        <StoreUiVariantSwitch storeId={storeId} storeName={store.name} value={store.uiVariant} />
       ) : null}
 
       <div className="flex flex-wrap gap-2 border-t border-[var(--c-divider)] pt-4">

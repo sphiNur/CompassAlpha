@@ -139,6 +139,21 @@ export const uz = {
   'nav.badge.inside': '{label}, ichida kutayotgan ishlar bor',
   'admin.store.createHint':
     'Standart rol va boshqa sozlamalarni doʻkon yaratilgandan keyin belgilash mumkin — roʻyxatdan ochib, «Sozlamalar» yorligʻiga oʻting.',
+  // P2-02 (2026-12): who is shown the second interface.
+  'admin.ui.storeNext': 'Ilovaning yangi koʻrinishi',
+  'admin.ui.storeNextHint':
+    'Shu doʻkonda ishlaydiganlar uchun. Xaridorlar va administratorlarga bittadan yoqiladi.',
+  'admin.ui.confirmStore': '{name} doʻkonidagi hammaga yangi koʻrinish koʻrsatilsinmi?',
+  'admin.ui.confirmStoreBody':
+    'Ular ilovani keyingi safar ochganda koʻradi. Har kim oʻzi eski koʻrinishga qaytishi mumkin.',
+  'admin.ui.turnOn': 'Yoqish',
+  'admin.ui.memberLabel': 'Ilova koʻrinishi',
+  'admin.ui.memberHint':
+    'Hech narsa tanlanmasa, doʻkon xodimlari oʻz doʻkoniga ergashadi, xaridorlar va administratorlar esa eski koʻrinishni koʻradi.',
+  'admin.ui.optionUnset': 'Tanlanmagan',
+  'admin.ui.optionNext': 'Yangi koʻrinish',
+  'admin.ui.optionClassic': 'Eski koʻrinish',
+  'admin.ui.saved': 'Saqlandi. Ilova keyingi safar ochilganda oʻzgaradi.',
   'admin.store.readOnlyBody':
     'Siz bu doʻkonni boshqarmaysiz. Sozlamalar koʻrinadi, lekin sizning hisobingizdan oʻzgartirilmaydi.',
   'admin.clone.title': 'Rollarni doʻkonga klonlash',
@@ -691,6 +706,11 @@ export const uz = {
     'Rolingizda buyurtma, tekshiruv, xarid yoki boshqa boʻlimlarga ruxsat yoʻq. Kerak boʻlsa, administratorga murojaat qiling.',
   'shell.offline.title': 'Internet yoʻq',
   'shell.offline.showDetails': 'Nima ishlaydi',
+  // P2-02 (2026-12): the second interface, built beside the present one.
+  'next.placeholder.title': 'Yangi koʻrinish hali tayyor emas',
+  'next.placeholder.body':
+    'U hali tayyorlanmoqda, bu yerda hozircha qiladigan ish yoʻq. Ishlash uchun eski koʻrinishga qayting.',
+  'next.backToClassic': 'Eski koʻrinishga qaytish',
   'shell.pageNotLoaded.title': 'Bu sahifa hali yuklanmagan',
   'shell.pageNotLoaded.body':
     'Ochish uchun internet kerak. Internet qaytganda oʻzi yuklanadi yoki «Qayta urinish»ni bosing.',
@@ -2398,6 +2418,12 @@ export const uz = {
   'ops.audit.s.storeCreate': '{actor} {store} doʻkonini yaratdi',
   'ops.audit.s.storeUpdate': '{actor} {store} doʻkonini tahrirladi',
   'ops.audit.s.storeArchive': '{actor} {store} doʻkonini arxivladi',
+  'ops.audit.s.uiStoreNext': '{actor} {store} doʻkoniga yangi koʻrinishni yoqdi',
+  'ops.audit.s.uiStoreClassic': '{actor} {store} doʻkonini eski koʻrinishga qaytardi',
+  'ops.audit.s.uiMemberNext': '{actor} {member}ga yangi koʻrinishni yoqdi',
+  'ops.audit.s.uiMemberClassic': '{actor} {member}ga eski koʻrinishni belgiladi',
+  'ops.audit.s.uiMemberUnset': '{actor} {member}ning koʻrinish tanlovini bekor qildi',
+  'ops.audit.s.uiSelfClassic': '{actor} eski koʻrinishga qaytdi',
   'ops.audit.s.storeCloneRoles': '{actor} {store} doʻkoniga rollarni nusxaladi',
   'ops.audit.s.catalogCreate': '{actor} «{name}»ni yaratdi',
   'ops.audit.s.catalogImport': '{actor} boshqa ish maydonidan {n} ta mahsulot import qildi',

@@ -38,6 +38,10 @@ export const stores = inventorySchema.table(
      *  by default, which is the calendar day (migration 0075). Read through
      *  `businessDate` in @compass/contracts, never compared by hand. */
     businessDayStartsAt: time('business_day_starts_at').notNull().default('00:00'),
+    /** Which interface this store's people are shown: 'classic', 'next',
+     *  or null for the default (migration 0076). Read through
+     *  `sessionUi` / `shellVariant` in @compass/contracts. */
+    uiVariant: varchar('ui_variant', { length: 16 }),
     sortIndex: integer('sort_index').notNull().default(0),
     isActive: boolean('is_active').notNull().default(true),
     /** D3 (2026-05-06): default role for members invited into this

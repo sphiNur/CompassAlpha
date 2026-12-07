@@ -23,7 +23,7 @@ import { useRealtime } from '../hooks/useRealtime';
 import { useRefetchFailedOnReconnect } from '../hooks/useRefetchFailedOnReconnect';
 import { useWarmRunQueries } from './useWarmRunQueries';
 import { AuthGate } from './AuthGate';
-import { Shell } from './Shell';
+import { ShellSwitch } from './ShellSwitch';
 import { UiLabelsBridge } from './UiLabelsBridge';
 
 const isBrowser = typeof window !== 'undefined';
@@ -259,7 +259,7 @@ export function App() {
                 <QueryConsumers>
                   <AuthGate>
                     <CacheRestoreGate>
-                      <Shell />
+                      <ShellSwitch />
                     </CacheRestoreGate>
                   </AuthGate>
                 </QueryConsumers>

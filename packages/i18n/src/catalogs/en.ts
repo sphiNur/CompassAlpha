@@ -151,6 +151,21 @@ export const en = {
   'nav.badge.inside': '{label}, something inside is waiting',
   'admin.store.createHint':
     'You can set the default role and other settings after the store is created — open it from the list and switch to the Settings tab.',
+  // P2-02 (2026-12): who is shown the second interface.
+  'admin.ui.storeNext': 'New look of the app',
+  'admin.ui.storeNextHint':
+    'For the people who work in this store. Purchasers and admins are switched one by one.',
+  'admin.ui.confirmStore': 'Show the new look to everyone at {name}?',
+  'admin.ui.confirmStoreBody':
+    'They see it the next time they open the app. Each of them can go back to the old look on their own.',
+  'admin.ui.turnOn': 'Turn on',
+  'admin.ui.memberLabel': 'Look of the app',
+  'admin.ui.memberHint':
+    'With nothing chosen, store staff follow their store, and purchasers and admins see the old look.',
+  'admin.ui.optionUnset': 'Not chosen',
+  'admin.ui.optionNext': 'New look',
+  'admin.ui.optionClassic': 'Old look',
+  'admin.ui.saved': 'Saved. It shows the next time the app is opened.',
   'admin.store.readOnlyBody':
     "You don't administer this store. Settings are visible but can't be changed from your account.",
   'admin.clone.title': 'Copy people and roles from another store',
@@ -741,6 +756,11 @@ export const en = {
     'Your role has no access to ordering, approvals, purchasing or any other section. Ask an admin if you need it.',
   'shell.offline.title': 'You are offline',
   'shell.offline.showDetails': 'What works',
+  // P2-02 (2026-12): the second interface, built beside the present one.
+  'next.placeholder.title': 'The new look is not ready yet',
+  'next.placeholder.body':
+    'It is still being built, and there is nothing to do here yet. Go back to the old look to work.',
+  'next.backToClassic': 'Back to the old look',
   'shell.pageNotLoaded.title': 'This page has not downloaded yet',
   'shell.pageNotLoaded.body':
     'It needs a connection to open. It loads by itself once you are online, or tap Retry.',
@@ -2515,6 +2535,12 @@ export const en = {
   'ops.audit.s.storeCreate': '{actor} created store {store}',
   'ops.audit.s.storeUpdate': '{actor} edited store {store}',
   'ops.audit.s.storeArchive': '{actor} archived store {store}',
+  'ops.audit.s.uiStoreNext': '{actor} turned on the new look for {store}',
+  'ops.audit.s.uiStoreClassic': '{actor} put {store} back on the old look',
+  'ops.audit.s.uiMemberNext': '{actor} turned on the new look for {member}',
+  'ops.audit.s.uiMemberClassic': '{actor} set the old look for {member}',
+  'ops.audit.s.uiMemberUnset': '{actor} cleared the choice of look for {member}',
+  'ops.audit.s.uiSelfClassic': '{actor} went back to the old look',
   'ops.audit.s.storeCloneRoles': '{actor} copied roles into {store}',
   'ops.audit.s.catalogCreate': '{actor} created "{name}"',
   'ops.audit.s.catalogImport':

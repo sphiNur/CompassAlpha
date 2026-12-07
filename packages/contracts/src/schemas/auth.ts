@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SessionUiSchema } from './uiVariant';
 import {
   CLIENT_FAULT_MESSAGE,
   CONTROL_CHARS_MESSAGE,
@@ -231,6 +232,10 @@ export const SessionSchema = z.object({
    *  member is in (roles + overrides at that store, plus global ones).
    *  `permissions` remains the flat union. */
   storePermissions: z.record(z.string(), z.array(z.string())).default({}),
+  /** Which interface to draw (P2-02, ../uiVariant.ts: `shellVariant`).
+   *  Optional: a session saved by an older build has none, and draws the
+   *  classic one. */
+  ui: SessionUiSchema.optional(),
   /** True until the user confirms their name in onboarding. */
   needsOnboarding: z.boolean(),
 });
