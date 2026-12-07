@@ -44,4 +44,41 @@ describe('salesListRange', () => {
     expect(from.toISOString()).toBe('2026-03-28T23:00:00.000Z');
     expect(toExclusive.toISOString()).toBe('2026-03-29T22:00:00.000Z');
   });
+
+  // P2-07 (2026-12): a store whose business day starts at 05:00.
+  test('a later start of day: 01:00 is still the evening before', () => {
+    // 2026-10-21 20:00 UTC = 2026-10-22 01:00 Tashkent.
+    const now = new Date('2026-10-21T20:00:00Z');
+    const { from, toExclusive } = salesListRange(
+      'Asia/Tashkent',
+      undefined,
+      undefined,
+      now,
+      '05:00:00',
+    );
+    // Business day 2026-10-21: 05:00 local on the 21st to 05:00 on the 22nd.
+    expect(from.toISOString()).toBe('2026-10-21T00:00:00.000Z');
+    expect(toExclusive.toISOString()).toBe('2026-10-22T00:00:00.000Z');
+    expect(now >= from && now < toExclusive).toBe(true);
+  });
+
+  test('a later start of day: explicit dates run start to start', () => {
+    const { from, toExclusive } = salesListRange(
+      'Asia/Tashkent',
+      '2026-10-01',
+      '2026-10-02',
+      new Date('2026-10-21T20:00:00Z'),
+      '05:00',
+    );
+    expect(from.toISOString()).toBe('2026-10-01T00:00:00.000Z');
+    expect(toExclusive.toISOString()).toBe('2026-10-03T00:00:00.000Z');
+  });
+
+  test('the default start of day changes nothing', () => {
+    const now = new Date('2026-10-21T20:00:00Z');
+    const plain = salesListRange('Asia/Tashkent', undefined, undefined, now);
+    for (const start of [undefined, null, '00:00', '00:00:00']) {
+      expect(salesListRange('Asia/Tashkent', undefined, undefined, now, start)).toEqual(plain);
+    }
+  });
 });

@@ -20,14 +20,13 @@ import {
   BACKDATE_LIMIT_DAYS,
   isoDateDaysBefore,
 } from '@compass/contracts';
-import { todayInTz } from '@compass/domain';
 import { authedProcedure, idempotentMutation, router } from '../trpc';
 import { hub } from '../../realtime/hub';
 import {
   assertActorAssignedToStore,
   effectivePermissionsForStore,
 } from '../../services/storeScope';
-import { storeTimeZone } from '../../services/timeZone';
+import { storeTimeZone, storeToday } from '../../services/timeZone';
 import {
   CREATED_FIELDS,
   MONEY_FIELDS,
@@ -119,7 +118,7 @@ export const settlementRouter = router({
         const timezone = storeTimeZone(store.timezone, ctx.session!.orgTimezone);
         return {
           storeId: store.id,
-          date: todayInTz(timezone),
+          date: storeToday(store, ctx.session!.orgTimezone),
           timezone,
           // UI affordance only. Operating expenses are part of the daily
           // close, so anyone who may record this store's settlement (the
@@ -146,7 +145,7 @@ export const settlementRouter = router({
         if (!store.isActive || store.deletedAt) return [];
         const roster = await loadWageRoster(tx, session.orgId, store.id);
         if (roster.length === 0) return [];
-        const date = input.date ?? todayInTz(storeTimeZone(store.timezone, session.orgTimezone));
+        const date = input.date ?? storeToday(store, session.orgTimezone);
         const rates = await tx
           .select({
             memberId: s.attendancePayRates.memberId,
@@ -206,7 +205,7 @@ export const settlementRouter = router({
   get: authedProcedure.input(SettlementGetInputSchema).query(async ({ ctx, input }) => {
     return ctx.withOrg(async (tx) => {
       const store = await authorizeSettlementStore(tx, ctx.session!, input.storeId);
-      const date = input.date ?? todayInTz(storeTimeZone(store.timezone, ctx.session!.orgTimezone));
+      const date = input.date ?? storeToday(store, ctx.session!.orgTimezone);
       const row = await tx.query.storeDailySettlements.findFirst({
         where: (settlement, { and: and2, eq: eq2 }) =>
           and2(
@@ -298,15 +297,15 @@ export const settlementRouter = router({
   save: idempotentMutation.input(SettlementSaveInputSchema).mutation(async ({ ctx, input }) => {
     return ctx.withOrg(async (tx) => {
       const store = await authorizeSettlementStore(tx, ctx.session!, input.storeId);
-      const storeToday = todayInTz(storeTimeZone(store.timezone, ctx.session!.orgTimezone));
-      const date = input.date ?? storeToday;
+      const today = storeToday(store, ctx.session!.orgTimezone);
+      const date = input.date ?? today;
       if (!store.isActive || store.deletedAt) {
         throw new TRPCError({
           code: 'PRECONDITION_FAILED',
           message: 'auth.errors.storeArchived',
         });
       }
-      if (date > storeToday) {
+      if (date > today) {
         detailValidation('date', 'future-date');
       }
 
@@ -324,7 +323,7 @@ export const settlementRouter = router({
 
       // CLS-14 (2026-10-30): a new close at most BACKDATE_LIMIT_DAYS back.
       // Correcting an existing older close stays possible.
-      if (!existing && date < isoDateDaysBefore(storeToday, BACKDATE_LIMIT_DAYS)) {
+      if (!existing && date < isoDateDaysBefore(today, BACKDATE_LIMIT_DAYS)) {
         detailValidation('date', 'too-old', { days: BACKDATE_LIMIT_DAYS });
       }
 

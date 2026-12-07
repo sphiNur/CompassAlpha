@@ -38,7 +38,7 @@ import {
   changedByOthersSince,
   decide,
   emptyState,
-  isPastBusinessDate,
+  frozenDateProblem,
   replay,
   type ActorCtx,
   type OrderCommand,
@@ -72,7 +72,7 @@ import {
   getActorStoreIdsForPermission,
 } from '../../services/storeScope';
 import { hub } from '../../realtime/hub';
-import { orgToday } from '../../services/timeZone';
+import { loadStoreToday, orgToday, storeToday } from '../../services/timeZone';
 
 function buildActor(
   ctx: {
@@ -153,11 +153,12 @@ async function findSelfEditSession(
  * order. Refuse it; the client drops the entry with a visible toast.
  * Editing an EXISTING draft/rejected session of that day still works.
  */
-function assertNotStaleOfflineCreate(
-  ctx: { session: { orgTimezone: string } | null },
-  requestedDate: string | undefined,
-): void {
-  if (requestedDate !== undefined && isPastBusinessDate(requestedDate, orgToday(ctx.session))) {
+function assertNotStaleOfflineCreate(requestedDate: string | undefined, today: string): void {
+  // `today` is the store's business date (P2-07, 2026-12): the device
+  // freezes the same date, from the same function, so a write made after
+  // midnight in a store whose day has not ended is neither stale nor ahead.
+  const problem = frozenDateProblem(requestedDate, today);
+  if (problem === 'past') {
     throw new TRPCError({
       code: 'PRECONDITION_FAILED',
       message: 'order.errors.staleOfflineEdit',
@@ -166,7 +167,7 @@ function assertNotStaleOfflineCreate(
   // ORD-11 (2026-10-30, owner decision): the date is frozen on the device,
   // so a phone whose clock runs ahead opened a draft for a day that has
   // not come, invisible today and puzzling tomorrow.
-  if (requestedDate !== undefined && requestedDate > orgToday(ctx.session)) {
+  if (problem === 'ahead') {
     throw new TRPCError({
       code: 'PRECONDITION_FAILED',
       message: 'order.errors.deviceDateAhead',
@@ -371,7 +372,7 @@ export const orderRouter = router({
         ctx.session!.permissions,
       );
 
-      const date = input.date ?? orgToday(ctx.session);
+      const date = input.date ?? (await loadStoreToday(tx, ctx.session!, input.storeId));
       // 0005 (2026-05-04): per-member sessions. Each staff sees ONLY
       // their own draft for this (store, date) — never another staff's.
       // M3.32 (2026-05-18): multi-batch-per-day support (migration 0026)
@@ -539,7 +540,7 @@ export const orderRouter = router({
           ctx.session!.permissions,
         );
 
-        const date = input.date ?? orgToday(ctx.session);
+        const date = input.date ?? (await loadStoreToday(tx, ctx.session!, input.storeId));
         const sessions = await tx.query.orderSessionsV.findMany({
           where: (sess, { eq: eq2, and: and2 }) =>
             and2(
@@ -1061,7 +1062,6 @@ export const orderRouter = router({
 
   /** Adjust an item qty. Lazy-creates a draft if none exists for today. */
   adjustItem: authedProcedure.input(AdjustItemInputSchema).mutation(async ({ ctx, input }) => {
-    const date = input.date ?? orgToday(ctx.session);
     return withOrderWriteRetry(ctx, async (tx) => {
       // Verify store ownership.
       const store = await tx.query.stores.findFirst({
@@ -1069,6 +1069,9 @@ export const orderRouter = router({
           and2(eq2(st.id, input.storeId), eq2(st.orgId, ctx.session!.orgId)),
       });
       if (!store) throw new TRPCError({ code: 'FORBIDDEN', message: 'auth.errors.storeForbidden' });
+      // P2-07: the store's business date, not the organisation's calendar day.
+      const today = storeToday(store, ctx.session!.orgTimezone);
+      const date = input.date ?? today;
       // SECURITY (2026-05-04): refuse mutations against soft-deleted
       // stores. Previously the row still existed so this query
       // succeeded, then the SKU/qty write went through silently into
@@ -1235,7 +1238,7 @@ export const orderRouter = router({
             message: 'order.errors.sessionMissing',
           });
         }
-        assertNotStaleOfflineCreate(ctx, input.date);
+        assertNotStaleOfflineCreate(input.date, today);
         // Implicit StartDraft. Initiator = first member to add a line.
         // ORD-7 (2026-10-30): a store without order.draft made this throw a
         // DomainError outside any translation — a 500 (and the offline
@@ -1429,7 +1432,8 @@ export const orderRouter = router({
           storeId,
           ctx.session!.permissions,
         );
-        const date = input.date ?? orgToday(ctx.session);
+        const today = await loadStoreToday(tx, ctx.session!, storeId);
+        const date = input.date ?? today;
         if (!existing) {
           existing = await findSelfEditSession(
             tx,
@@ -1450,7 +1454,7 @@ export const orderRouter = router({
           // Clearing extras on a session that doesn't exist is a no-op —
           // never start an empty draft for it.
           if (input.extras.length === 0) return { sessionId: null, lastSeq: 0 };
-          assertNotStaleOfflineCreate(ctx, input.date);
+          assertNotStaleOfflineCreate(input.date, today);
           const fresh = emptyState(randomUUID());
           state = decideInto(fresh, out, {
             type: 'StartDraft',

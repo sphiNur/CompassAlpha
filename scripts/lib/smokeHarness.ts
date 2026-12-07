@@ -230,7 +230,16 @@ export const fakeSession: Session = {
     usage: { stores: 1, members: 1 },
   },
   storePermissions: { 'store-1': PERMISSIONS },
-  stores: [{ id: 'store-1', name: 'Smoke Store', code: 'SMOKE', isActive: true }],
+  stores: [
+    {
+      id: 'store-1',
+      name: 'Smoke Store',
+      code: 'SMOKE',
+      isActive: true,
+      timeZone: 'Asia/Tashkent',
+      dayStartsAt: '00:00',
+    },
+  ],
   permissions: PERMISSIONS,
   roleSlugs: ['super_admin'],
   myMaxRank: 100,

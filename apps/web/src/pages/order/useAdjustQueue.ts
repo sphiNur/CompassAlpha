@@ -9,11 +9,10 @@ import { useCallback, useEffect, useRef, type MutableRefObject } from 'react';
 import { milliQty, qtyTotalsBySku } from '@compass/contracts/quantity';
 import { trpc } from '../../lib/trpc';
 import { staysQueued } from '../../lib/outbox/policy';
-import { orgToday } from '../../lib/calendarDate';
 import { registerLocalWrites } from '../../lib/localWrites';
 import { useErrToast } from '../../hooks/useErrToast';
 import type { useOfflineQueue } from '../../hooks/useOfflineQueue';
-import { frozenOrderDate } from './orderDate';
+import { frozenOrderDate, storeToday, type StoreDay } from './orderDate';
 import { isLockedStatus } from './batchStatus';
 
 /**
@@ -47,7 +46,7 @@ const recomputeTotals = (
 
 export function useAdjustQueue({
   memberId,
-  orgTimeZone,
+  storeDay,
   newBatchRef,
   editSentRef,
   sendQueued,
@@ -55,7 +54,7 @@ export function useAdjustQueue({
   /** The signed-in member: a tap edits their own line. */
   memberId: string | undefined;
   /** COREWEB2-21: an order is dated on the org's calendar, not the phone's. */
-  orgTimeZone: string | undefined;
+  storeDay: StoreDay;
   /** CA-24: true while a new batch is being started (useBatchView). */
   newBatchRef: MutableRefObject<boolean>;
   /** The sent order being changed in place, or null (useBatchView). */
@@ -232,13 +231,13 @@ export function useAdjustQueue({
             ...payload,
             date: frozenOrderDate(
               utils.order.todaySession.getData({ storeId: payload.storeId }),
-              orgTimeZone,
+              storeDay,
             ),
           },
           () => adjustAsync(payload),
         ),
       ),
-    [adjustAsync, orgTimeZone, sendQueued, serializeOnStore, utils.order.todaySession],
+    [adjustAsync, storeDay, sendQueued, serializeOnStore, utils.order.todaySession],
   );
 
   /**
@@ -336,12 +335,12 @@ export function useAdjustQueue({
             storeId,
             initiatedByMemberId: myMember,
             submittedByMemberId: null,
-            // Review ORD-03 (2026-11-09): today on the calendar
-            // frozenOrderDate uses, the org's (COREWEB2-21; it was the
+            // Review ORD-03 (2026-11-09): today as frozenOrderDate reads
+            // it, the store's day (P2-07; COREWEB2-21: it was the
             // phone's). The UTC date was yesterday in Tashkent between
             // 00:00 and 05:00, and once the real id came back it was
             // frozen into queued offline taps.
-            orderDate: orgToday(orgTimeZone),
+            orderDate: storeToday(storeDay),
             status: 'draft' as const,
             claimedByMemberId: null,
             claimedByDisplayName: null,
@@ -406,7 +405,7 @@ export function useAdjustQueue({
       }, DEBOUNCE_MS);
       pendingTimers.current.set(key, timer);
     },
-    [flushOne, orgTimeZone, memberId, utils.order.todaySession, newBatchRef, editSentRef],
+    [flushOne, storeDay, memberId, utils.order.todaySession, newBatchRef, editSentRef],
   );
 
   return { handleQtyChange, flushAllPendingAdjusts, serializeOnStore };

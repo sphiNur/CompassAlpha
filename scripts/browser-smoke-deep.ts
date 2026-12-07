@@ -142,9 +142,13 @@ let mockSession: OrderSession | null = null;
 
 /** fakeSession's one store, as catalog.stores lists it. */
 const fakeStores: TrpcOutput<'catalog.stores'> = fakeSession.stores.map((st) => ({
-  ...st,
+  id: st.id,
+  name: st.name,
+  code: st.code,
+  isActive: st.isActive,
   orgId: fakeSession.member.orgId,
   timezone: null,
+  businessDayStartsAt: '00:00:00',
   sortIndex: 0,
   address: null,
   createdAt: FIXTURE_TIME,

@@ -9,10 +9,11 @@
 import { TRPCError } from '@trpc/server';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { inSystem, schema as s, withOrgContext, type DB } from '@compass/db';
-import type { Session } from '@compass/contracts';
+import { dayStartClock, type Session } from '@compass/contracts';
 import { detectLocale } from '@compass/i18n';
 import { bindingIsLive, overrideIsLive } from './liveGrants';
 import { isPlatformAdmin } from './platformAdmin';
+import { storeTimeZone } from './timeZone';
 import {
   adminScopeOf,
   adminStoresOf,
@@ -214,6 +215,8 @@ async function readSessionPayload(
     code: string | null;
     isActive: boolean;
     sortIndex: number;
+    timezone: string | null;
+    businessDayStartsAt: string;
   }>;
   if (isOrgAdmin) {
     storeRows = await db
@@ -223,6 +226,8 @@ async function readSessionPayload(
         code: s.stores.code,
         isActive: s.stores.isActive,
         sortIndex: s.stores.sortIndex,
+        timezone: s.stores.timezone,
+        businessDayStartsAt: s.stores.businessDayStartsAt,
       })
       .from(s.stores)
       .where(and(eq(s.stores.orgId, orgId), eq(s.stores.isActive, true)))
@@ -243,6 +248,8 @@ async function readSessionPayload(
           code: s.stores.code,
           isActive: s.stores.isActive,
           sortIndex: s.stores.sortIndex,
+          timezone: s.stores.timezone,
+          businessDayStartsAt: s.stores.businessDayStartsAt,
         })
         .from(s.stores)
         .innerJoin(s.memberStoreAssignments, eq(s.memberStoreAssignments.storeId, s.stores.id))
@@ -260,6 +267,8 @@ async function readSessionPayload(
           code: s.stores.code,
           isActive: s.stores.isActive,
           sortIndex: s.stores.sortIndex,
+          timezone: s.stores.timezone,
+          businessDayStartsAt: s.stores.businessDayStartsAt,
         })
         .from(s.stores)
         .innerJoin(s.memberRoleBindings, eq(s.memberRoleBindings.scopeId, s.stores.id))
@@ -382,6 +391,10 @@ async function readSessionPayload(
       name: st.name,
       code: st.code,
       isActive: st.isActive,
+      // P2-07: what the device needs to name this store's day itself (the
+      // date it freezes into a write made offline).
+      timeZone: storeTimeZone(st.timezone, org.timezone),
+      dayStartsAt: dayStartClock(st.businessDayStartsAt),
     })),
     permissions: [...permKeys],
     roleSlugs,
