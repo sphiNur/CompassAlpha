@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { ConfirmSheet } from '@compass/ui';
 import { useI18n } from '../hooks/useI18n';
+import { useOnline } from '../hooks/useOnline';
 import { announce } from '../lib/announce';
-import { pendingChangeCounts } from '../lib/pendingChanges';
+import { longWait, pendingChangeCounts } from '../lib/pendingChanges';
+import { getTg, isInTelegram } from '../lib/telegram';
 import type { PendingWrite } from '../lib/outbox/policy';
 
 /**
@@ -15,6 +17,13 @@ import type { PendingWrite } from '../lib/outbox/policy';
  * Discard, for the writes replay no longer tries on its own. Such a write
  * used to be deleted with a notice; once that was dismissed the page
  * showed nothing, and a buyer took the purchase for recorded.
+ *
+ * 2026-12: a change that has waited long says for how long (longWait).
+ * While the phone reports a connection, the page also says what to do:
+ * the changes are kept on the phone, so the app can be closed and opened
+ * again, which is what brings back a page whose requests no longer get
+ * through. A phone that reports no connection is told nothing of the
+ * kind: there, closing the app would only take the page away.
  *
  * Review COREWEB1-25 (2026-11-11): read out through Shell's live region
  * (announce). Its own role="status" appeared together with its text,
@@ -36,16 +45,25 @@ export function PendingSyncNotice({
   const { waiting, held } = pendingChangeCounts(entries);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const online = useOnline();
+  const now = useClock();
+  const long = waiting > 0 ? longWait(entries, now) : null;
   // R2-ORD-5 (2026-10-31): a write still without an answer after a few
   // seconds says so; on a slow network it used to look saved for 30 s.
+  const countText = waiting > 0 ? i18n.t('order.pendingSync', { n: waiting }) : null;
   const waitingText =
-    waiting > 0
-      ? i18n.t('order.pendingSync', { n: waiting })
-      : saving && held === 0
-        ? i18n.t('common.savingSlow')
-        : null;
+    long !== null
+      ? i18n.t(long.unit === 'hours' ? 'offline.long.hours' : 'offline.long.minutes', {
+          n: waiting,
+          t: long.value,
+        })
+      : (countText ?? (saving && held === 0 ? i18n.t('common.savingSlow') : null));
+  const adviceText = long !== null && online ? i18n.t('offline.long.advice') : null;
   const heldText = held > 0 ? i18n.t('offline.held.count', { n: held }) : null;
-  const spoken = [heldText, waitingText].filter(Boolean).join(' ') || null;
+  // Read out without the minutes, which would be read again as they pass.
+  const spoken =
+    [heldText, long !== null ? countText : waitingText, adviceText].filter(Boolean).join(' ') ||
+    null;
   useEffect(() => {
     announce(spoken);
   }, [spoken]);
@@ -85,7 +103,25 @@ export function PendingSyncNotice({
           </button>
         </div>
       )}
-      {waitingText !== null && <div className="text-[var(--c-warning-fg)]">{waitingText}</div>}
+      {waitingText !== null && adviceText === null && (
+        <div className="text-[var(--c-warning-fg)]" data-testid="pending-sync-waiting">
+          {waitingText}
+        </div>
+      )}
+      {adviceText !== null && (
+        <div className="text-[var(--c-danger-ink)]" data-testid="pending-sync-long">
+          <div className="font-semibold">{waitingText}</div>
+          <div>{adviceText}</div>
+          <button
+            type="button"
+            className="press min-h-[44px] font-semibold underline"
+            data-testid="pending-sync-reopen"
+            onClick={startAgain}
+          >
+            {i18n.t(isInTelegram() ? 'auth.reopen.close' : 'app.update.reload')}
+          </button>
+        </div>
+      )}
       <ConfirmSheet
         open={confirming}
         danger
@@ -102,4 +138,28 @@ export function PendingSyncNotice({
       />
     </div>
   );
+}
+
+/** Inside Telegram the app closes (the person opens it again); a browser loads the page again. */
+function startAgain(): void {
+  if (isInTelegram()) getTg()?.close();
+  else window.location.reload();
+}
+
+/**
+ * The time, read again every half minute and whenever the page comes
+ * back on screen (a phone stops the timers of a page it has put aside).
+ */
+function useClock(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const read = () => setNow(Date.now());
+    const timer = setInterval(read, 30_000);
+    document.addEventListener('visibilitychange', read);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', read);
+    };
+  }, []);
+  return now;
 }

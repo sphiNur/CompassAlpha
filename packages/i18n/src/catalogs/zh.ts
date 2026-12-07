@@ -1324,6 +1324,10 @@ export const zh = {
   'offline.held.discardTitle': '放弃 {n} 项没发出去的修改？',
   'offline.held.discardBody':
     '这些修改一直没有发出去。放弃以后手机上也不再保留，还需要的话要重新录入。',
+  // 2026-12: a change that has waited long says for how long, and what to do.
+  'offline.long.minutes': '{n} 项修改已经 {t} 分钟没有发出去',
+  'offline.long.hours': '{n} 项修改已经 {t} 小时没有发出去',
+  'offline.long.advice': '这些修改保存在这台手机上。如果其他应用能上网，请关闭小程序再重新打开。',
   'confirm.final.title': '确认本店收货？',
   'confirm.final.part.ok': '正常 {n} 项',
   'confirm.final.part.short': '数量不足 {n} 项',

@@ -1571,6 +1571,11 @@ export const en = {
     '{n, plural, one {Discard # unsent change?} other {Discard # unsent changes?}}',
   'offline.held.discardBody':
     'They were never sent. After this they are gone from this phone; enter them again if they are still needed.',
+  // 2026-12: a change that has waited long says for how long, and what to do.
+  'offline.long.minutes': '{n, plural, one {# change} other {# changes}} not sent for {t} min',
+  'offline.long.hours': '{n, plural, one {# change} other {# changes}} not sent for {t} h',
+  'offline.long.advice':
+    'They are kept on this phone. If the internet works in other apps, close the app and open it again.',
   'confirm.final.title': 'Confirm receipt for this store?',
   'confirm.final.part.ok': 'OK: {n}',
   'confirm.final.part.short': 'Short: {n}',
