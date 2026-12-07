@@ -1228,6 +1228,18 @@ if (ROLLBACK && !DRY) {
   }
 }
 
+// The deep browser smoke finds things by test ids the pages gained on
+// 2026-12 (roadmap P2-01). A rollback to a release from before them cannot
+// be walked by it; say so instead of calling the rollback failed. The
+// render smoke only needs ids that release already has.
+let deepSmokeCanWalk = true;
+if (ROLLBACK && !DRY) {
+  const hasIds = ssh(
+    `grep -q 'data-testid="run-empty"' ${APP_DIR}/apps/web/src/pages/RunPage.tsx && echo yes || echo no`,
+  ).trim();
+  deepSmokeCanWalk = hasIds === 'yes';
+}
+
 step('6. server-side smoke');
 const sm = spawnSync('bun', ['run', join(__dirname, 'smoke.ts')], {
   stdio: 'inherit',
@@ -1250,14 +1262,20 @@ if (bsm.status !== 0) {
 }
 
 step('8. browser smoke (deep: clicks, qty, submit, navigate)');
-const bsd = spawnSync(
-  'node',
-  ['--experimental-strip-types', join(__dirname, 'browser-smoke-deep.ts')],
-  { stdio: 'inherit', timeout: LIMIT.smoke },
-);
-if (bsd.status !== 0) {
-  console.error(`\x1b[31m✖ deep browser smoke FAILED${stoppedNote(bsd, LIMIT.smoke)}\x1b[0m`);
-  process.exit(1);
+if (deepSmokeCanWalk) {
+  const bsd = spawnSync(
+    'node',
+    ['--experimental-strip-types', join(__dirname, 'browser-smoke-deep.ts')],
+    { stdio: 'inherit', timeout: LIMIT.smoke },
+  );
+  if (bsd.status !== 0) {
+    console.error(`\x1b[31m✖ deep browser smoke FAILED${stoppedNote(bsd, LIMIT.smoke)}\x1b[0m`);
+    process.exit(1);
+  }
+} else {
+  console.log(
+    '  \x1b[33m⚠ the restored release predates the test ids the deep smoke uses — not walked\x1b[0m',
+  );
 }
 
 console.log(

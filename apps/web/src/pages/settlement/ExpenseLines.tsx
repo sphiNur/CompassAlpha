@@ -94,7 +94,7 @@ export function ExpenseLines({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" data-testid="settlement-expenses">
       <DetailListHeader
         title={i18n.t('settlement.expenses.title')}
         summary={i18n.t('settlement.expenses.total', { money: formatMoney(total, currency) })}
@@ -104,6 +104,7 @@ export function ExpenseLines({
           size="sm"
           variant="secondary"
           disabled={!editable || atLimit}
+          data-testid="settlement-add-expense"
           onClick={() => add()}
         >
           {i18n.t('settlement.expenses.add')}
@@ -121,6 +122,7 @@ export function ExpenseLines({
                 size="sm"
                 variant="secondary"
                 disabled={atLimit}
+                data-testid={`expense-template-${template.id}`}
                 onClick={() => addFromTemplate(template)}
               >
                 {template.label}

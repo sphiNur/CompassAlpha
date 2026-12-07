@@ -81,7 +81,7 @@ export function DockFilter<V extends string>({
           {options.map((o) => (
             <PickerRow
               key={o.value}
-              label={o.label}
+              label={<span data-testid={`dock-filter-option-${o.value}`}>{o.label}</span>}
               hint={typeof o.count === 'number' ? String(o.count) : undefined}
               selected={o.value === value}
               onClick={() => {

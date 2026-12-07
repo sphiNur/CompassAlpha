@@ -266,7 +266,11 @@ function scan(file: string): Finding[] {
     ) {
       // Must be inside JSX: previous non-empty line ends with '>' and the
       // next non-empty line starts with '<'.
-      const prev = lines.slice(0, i).reverse().find((l) => l.trim().length > 0) ?? '';
+      const prev =
+        lines
+          .slice(0, i)
+          .reverse()
+          .find((l) => l.trim().length > 0) ?? '';
       const next = lines.slice(i + 1).find((l) => l.trim().length > 0) ?? '';
       if (/>$/.test(prev.trim()) && /^<\//.test(next.trim())) {
         found.push({ file, line: lineNo, kind: 'jsx-text', text: trimmed });
@@ -319,7 +323,8 @@ function scan(file: string): Finding[] {
 
     // 4. nativeConfirm / confirmAction / confirm( with a template literal
     //    or plain string containing English.
-    const confirmRe = /(nativeConfirm|confirmAction|window\.confirm|confirm)\(\s*[`'"]([^`'"]{2,})/g;
+    const confirmRe =
+      /(nativeConfirm|confirmAction|window\.confirm|confirm)\(\s*[`'"]([^`'"]{2,})/g;
     while ((m = confirmRe.exec(line))) {
       if (looksLikeEnglishCopy(m[2]!)) {
         found.push({ file, line: lineNo, kind: 'confirm-body', text: m[2]! });

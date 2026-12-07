@@ -228,6 +228,7 @@ export function StoresHomeSection({
                       member-card rhythm. */}
                   <button
                     type="button"
+                    data-testid={`admin-store-${st.id}`}
                     onClick={() =>
                       onPickStore({
                         kind: 'store',
@@ -386,10 +387,29 @@ export function StoreDetailScreen({
           <Segmented<StoreSub>
             value={effectiveSub}
             options={[
-              { value: 'team', label: i18n.t('admin.store.tabTeam') },
-              { value: 'inventory', label: i18n.t('admin.store.tabInventory') },
-              { value: 'sales', label: i18n.t('admin.store.tabSales') },
-              { value: 'settings', label: i18n.t('admin.store.tabSettings') },
+              // Named for the smokes, which do not read the words.
+              {
+                value: 'team',
+                label: <span data-testid="store-tab-team">{i18n.t('admin.store.tabTeam')}</span>,
+              },
+              {
+                value: 'inventory',
+                label: (
+                  <span data-testid="store-tab-inventory">
+                    {i18n.t('admin.store.tabInventory')}
+                  </span>
+                ),
+              },
+              {
+                value: 'sales',
+                label: <span data-testid="store-tab-sales">{i18n.t('admin.store.tabSales')}</span>,
+              },
+              {
+                value: 'settings',
+                label: (
+                  <span data-testid="store-tab-settings">{i18n.t('admin.store.tabSettings')}</span>
+                ),
+              },
             ]}
             onChange={onSubChange}
             ariaLabel={i18n.t('admin.store.sectionAria')}

@@ -176,11 +176,13 @@ export function HistoryPage() {
           aria-label={i18n.t('run.history.searchPlaceholder')}
           clearAriaLabel={i18n.t('common.clear')}
           className="flex-1"
+          data-testid="history-search"
         />
         {/* md: the same 44px as the search field beside it (D18). */}
         <Button
           variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
           className="shrink-0"
+          data-testid="history-filters"
           onClick={() => {
             setDraftFilters(filters);
             setFiltersOpen(true);

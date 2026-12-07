@@ -706,7 +706,7 @@ export function OrderPage() {
       {/* O1: the review is an optional look now; the main button submits. */}
       {canSubmit && selectedCount > 0 ? (
         <div className="flex justify-center px-4 py-3">
-          <Button variant="ghost" onClick={() => setReviewOpen(true)}>
+          <Button variant="ghost" data-testid="order-view" onClick={() => setReviewOpen(true)}>
             {i18n.t('order.review.view')}
           </Button>
         </div>

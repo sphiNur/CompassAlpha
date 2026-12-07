@@ -406,6 +406,7 @@ export function SettlementPage() {
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <AmountField
                         label={i18n.t('settlement.field.onlineRevenue')}
+                        testId="settlement-online-revenue"
                         value={draft.onlineRevenue}
                         {...revealFor('onlineRevenue')}
                         onChange={(value) => edit.money('onlineRevenue', value)}
@@ -496,6 +497,7 @@ export function SettlementPage() {
                   <CardBody>
                     <AmountField
                       label={i18n.t('settlement.field.cashOnHand')}
+                      testId="settlement-cash-on-hand"
                       value={draft.cashOnHand}
                       {...revealFor('cashOnHand')}
                       onChange={(value) => edit.money('cashOnHand', value)}

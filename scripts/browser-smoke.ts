@@ -14,6 +14,11 @@
  *      server with the fake token.
  *   3. Open the URL, wait for `<html class="ready">`, and assert each tab
  *      renders without unhandled JS errors.
+ *   4. Do that once for each persona (super admin, store manager, store
+ *      staff, purchaser): each sees its own bar and its own pages.
+ *
+ * Nothing here reads the words on the screen or expects a given set of bar
+ * items: elements are found by `data-testid` (roadmap P2-01, 2026-12).
  *
  * Usage:
  *   COMPASS_BASE=https://<your-tunnel>.trycloudflare.com node --experimental-strip-types scripts/browser-smoke.ts
@@ -25,19 +30,23 @@
  * COMPASS_BASE is required (P0-4, 2026-05-17 — stale-default footgun removed).
  */
 import { fileURLToPath } from 'node:url';
-import type { ConsoleMessage } from 'playwright';
+import type { BrowserContext, ConsoleMessage } from 'playwright';
 import {
   HEADLESS,
   PRIMARY_NAV_SELECTOR,
+  SMOKE_PERSONAS,
   clickNavTab,
   blockRealtime,
   catchUnstubbedTrpc,
   createReport,
   launchSmoke,
   smokeBase,
+  smokeSession,
   stubAppReads,
   stubSignIn,
   stubTelegramSdk,
+  tid,
+  type SmokePersona,
 } from './lib/smokeHarness.ts';
 
 const BASE = smokeBase();
@@ -52,16 +61,23 @@ const { record, finish } = createReport();
 const failureShot = (name: string): string =>
   fileURLToPath(new URL(`../test-results/${name}`, import.meta.url));
 
-async function run() {
-  const { browser, context } = await launchSmoke({
-    viewport: { width: 414, height: 896 }, // iPhone 11 Pro
-    userAgent:
-      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
-  });
+const CONTEXT_OPTIONS = {
+  viewport: { width: 414, height: 896 }, // iPhone 11 Pro
+  userAgent:
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
+};
+
+/** Stub-mode noise: the refused WebSocket (blockRealtime) is logged to the console. */
+const isNoise = (e: string) =>
+  /WebSocket connection to.*\/ws/i.test(e) || /HTTP Authentication failed/.test(e);
+
+/** Opens the app as one persona and opens every page its bar leads to. */
+async function walk(context: BrowserContext, persona: SmokePersona): Promise<void> {
+  const say = (name: string) => `${persona}: ${name}`;
   // First, so every stub registered after it takes precedence.
   const unstubbed = await catchUnstubbedTrpc(context, new Set(['system.log']));
   await stubTelegramSdk(context);
-  await stubSignIn(context);
+  await stubSignIn(context, smokeSession(persona));
   await stubAppReads(context);
   await blockRealtime(context);
 
@@ -72,7 +88,7 @@ async function run() {
   page.on('console', (msg: ConsoleMessage) => {
     if (msg.type() === 'error') consoleErrors.push(msg.text());
     if (process.env.SMOKE_VERBOSE) {
-      console.log(`  [console.${msg.type()}] ${msg.text()}`);
+      console.log(`  [${persona} console.${msg.type()}] ${msg.text()}`);
     }
   });
   page.on('pageerror', (err) => pageErrors.push(`${err.name}: ${err.message}`));
@@ -85,149 +101,163 @@ async function run() {
       if (last) last.status = res.status();
     }
   });
-
-  console.log(`▶ Browser smoke against ${BASE} (headless=${HEADLESS})\n`);
-
-  try {
-    await page.goto(BASE + '/', { waitUntil: 'domcontentloaded', timeout: 30_000 });
-    record('page loaded', true);
-
-    // Boot splash should disappear once main.tsx mounts React (adds .ready).
+  const errorCount = () => consoleErrors.filter((e) => !isNoise(e)).length + pageErrors.length;
+  /** Runs one step and records whether it brought a new JS error. */
+  const step = async (name: string, action: () => Promise<void>): Promise<void> => {
+    const before = errorCount();
+    let threw = '';
     try {
-      await page.waitForFunction(() => document.documentElement.classList.contains('ready'), {
-        timeout: 15_000,
-      });
-      record('React mounted (.ready class added)', true);
-    } catch (err) {
-      record('React mounted (.ready class added)', false, (err as Error).message);
-      // Capture screenshot on failure for forensics.
-      await page.screenshot({ path: failureShot('smoke-failure.png'), fullPage: true });
-    }
-
-    // Auth should resolve (fake telegramLogin) → AuthGate releases → Shell mounts.
-    try {
-      await page.waitForSelector(PRIMARY_NAV_SELECTOR, { timeout: 8_000 });
-      record('BottomNav rendered', true);
-    } catch {
-      record('BottomNav rendered', false, 'tab bar selector did not appear');
-      // Capture diagnostics: which tRPC calls fired, what's currently on screen.
-      console.log('\n  --- diagnostic: tRPC calls so far ---');
-      for (const c of trpcCalls)
-        console.log(
-          `    ${c.method} ${new URL(c.url).pathname}  status=${c.status ?? '(no resp)'}`,
-        );
-      const visibleText = await page.evaluate(() => document.body.innerText.slice(0, 500));
-      console.log('  --- diagnostic: visible text (first 500 chars) ---');
-      console.log('    ' + visibleText.replace(/\n/g, '\n    '));
-      const authState = await page.evaluate(
-        () => window.localStorage.getItem('compass.auth') ?? '(empty)',
-      );
-      console.log('  --- diagnostic: compass.auth localStorage ---');
-      console.log('    ' + authState.slice(0, 800));
-      const authDebug = await page.evaluate(() =>
-        JSON.stringify(
-          (window as unknown as { __compassAuthDebug?: unknown }).__compassAuthDebug ?? null,
-        ),
-      );
-      console.log('  --- diagnostic: AuthGate render state ---');
-      console.log('    ' + authDebug);
-      const rootHtml = await page.evaluate(
-        () => document.querySelector('#root')?.innerHTML.slice(0, 800) ?? '(no #root)',
-      );
-      console.log('  --- diagnostic: #root html (first 800 chars) ---');
-      console.log('    ' + rootHtml.replace(/\n/g, '\n    '));
-      await page.screenshot({ path: failureShot('smoke-failure-shell.png'), fullPage: true });
-    }
-
-    // Walk every tab. Each click must not produce a JS error. More (owner
-    // 2026-11-17: a page with the tabs the bar has no room for, Settings
-    // in a browser, and Admin) is walked after the bar: the page, then
-    // each of its rows.
-    const TAB_SELECTOR = `${PRIMARY_NAV_SELECTOR} button:not([data-testid="nav-more"])`;
-    const tabs = await page.$$(TAB_SELECTOR);
-    record(`BottomNav has tabs (${tabs.length})`, tabs.length >= 1);
-    // Helper: count errors that AREN'T expected stub-mode noise.
-    const realErrorCount = () =>
-      consoleErrors.filter(
-        (e) => !/WebSocket connection to.*\/ws/i.test(e) && !/HTTP Authentication failed/.test(e),
-      ).length + pageErrors.length;
-    // Re-query each time: a tab click can re-render the nav (badges), which
-    // detaches the handles collected above.
-    for (let i = 0; i < tabs.length; i++) {
-      const tab = (await page.$$(TAB_SELECTOR))[i];
-      if (!tab) break;
-      // Every item shows its short word (2026-12); its full name is its
-      // aria-label.
-      const label = (await tab.getAttribute('aria-label')) ?? '?';
-      const errorsBefore = realErrorCount();
-      await tab.click();
+      await action();
       await page.waitForTimeout(400); // let render + suspended queries settle
-      const errorsAfter = realErrorCount();
-      const newErrors = errorsAfter - errorsBefore;
-      record(`tab "${label}" rendered without new JS errors`, newErrors === 0, `+${newErrors}`);
+    } catch (err) {
+      threw = (err as Error).message.split('\n')[0] ?? 'failed';
     }
-    // 2026-12: every item of the bar has its word under its icon, and
-    // every page has the Settings button on its first line.
-    const barWords = await page
-      .locator(`${PRIMARY_NAV_SELECTOR} button .app-nav-label`)
-      .evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim()));
-    const barItems = await page.locator(`${PRIMARY_NAV_SELECTOR} button`).count();
-    record(
-      `every bar item has its word (${barWords.join(' / ')})`,
-      barItems > 0 && barWords.length === barItems && barWords.every((w) => w.length > 0),
-      `${barWords.length} of ${barItems}`,
+    const added = errorCount() - before;
+    record(say(name), added === 0 && !threw, threw || `+${added}`);
+  };
+
+  await page.goto(BASE + '/', { waitUntil: 'domcontentloaded', timeout: 30_000 });
+  record(say('page loaded'), true);
+
+  // Boot splash should disappear once main.tsx mounts React (adds .ready).
+  try {
+    await page.waitForFunction(() => document.documentElement.classList.contains('ready'), {
+      timeout: 15_000,
+    });
+    record(say('React mounted (.ready class added)'), true);
+  } catch (err) {
+    record(say('React mounted (.ready class added)'), false, (err as Error).message);
+    await page.screenshot({ path: failureShot(`smoke-failure-${persona}.png`), fullPage: true });
+  }
+
+  // Auth should resolve (fake telegramLogin) → AuthGate releases → Shell
+  // mounts. The first line of the page is there for every role; the bar is
+  // not (a role with one page has none).
+  try {
+    await page.waitForSelector(tid('shell-header'), { timeout: 8_000 });
+    record(say('signed in, the page has its first line'), true);
+  } catch {
+    record(say('signed in, the page has its first line'), false, 'the shell did not appear');
+    // Capture diagnostics: which tRPC calls fired, what's currently on screen.
+    console.log(`\n  --- ${persona}: tRPC calls so far ---`);
+    for (const c of trpcCalls)
+      console.log(`    ${c.method} ${new URL(c.url).pathname}  status=${c.status ?? '(no resp)'}`);
+    const authDebug = await page.evaluate(() =>
+      JSON.stringify(
+        (window as unknown as { __compassAuthDebug?: unknown }).__compassAuthDebug ?? null,
+      ),
     );
-    record(
-      'the page has the Settings button',
-      (await page.locator('[data-testid="open-settings"]').count()) === 1,
+    console.log('  --- diagnostic: AuthGate render state ---');
+    console.log('    ' + authDebug);
+    const rootHtml = await page.evaluate(
+      () => document.querySelector('#root')?.innerHTML.slice(0, 800) ?? '(no #root)',
     );
-    const moreSelector = `${PRIMARY_NAV_SELECTOR} [data-testid="nav-more"]`;
-    if (await page.$(moreSelector)) {
-      // Owner 2026-11-17: More is a page (its rows, Settings, Admin).
-      const errorsBeforeMore = realErrorCount();
-      await page.click(moreSelector);
-      await page.waitForTimeout(400);
-      const moreKeys = await page
-        .locator(
-          '[data-testid="more-nav-list"] [data-testid^="nav-"]:not([data-testid^="nav-badge"])',
-        )
-        .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice(4)));
-      record(
-        `More page rendered without new JS errors (${moreKeys.length} tab rows)`,
-        realErrorCount() === errorsBeforeMore,
-        `+${realErrorCount() - errorsBeforeMore}`,
+    console.log('  --- diagnostic: #root html (first 800 chars) ---');
+    console.log('    ' + rootHtml.replace(/\n/g, '\n    '));
+    await page.screenshot({
+      path: failureShot(`smoke-failure-shell-${persona}.png`),
+      fullPage: true,
+    });
+    return;
+  }
+
+  // Every page the bar leads to, and every page of a bar item that holds
+  // two (the switch on the page's first line). More (a page with the tabs
+  // the bar has no room for, and Admin) is walked after the bar.
+  const keysOf = (selector: string, prefix: string) =>
+    page
+      .locator(selector)
+      .evaluateAll(
+        (els, p) => els.map((e) => (e.getAttribute('data-testid') ?? '').slice(p.length)),
+        prefix,
       );
-      for (const key of moreKeys) {
-        const errorsBefore = realErrorCount();
-        await clickNavTab(page, key);
-        await page.waitForTimeout(400);
-        const newErrors = realErrorCount() - errorsBefore;
-        record(
-          `tab "${key}" (from More) rendered without new JS errors`,
-          newErrors === 0,
-          `+${newErrors}`,
-        );
+  const barKeys = (await keysOf(`${PRIMARY_NAV_SELECTOR} button`, 'nav-')).filter(
+    (key) => key !== 'more',
+  );
+  const opened: string[] = [];
+  /** The other pages of the item on screen, from the switch on its first line. */
+  const walkSwitch = async (from: string | null) => {
+    const members = await keysOf(`${tid('group-switch')} [data-testid^="group-"]`, 'group-');
+    for (const member of members) {
+      if (member === from) continue;
+      await step(`page "${member}" (from the switch) opens without a JS error`, () =>
+        page.click(tid(`group-${member}`)),
+      );
+      opened.push(member);
+    }
+  };
+  for (const key of barKeys) {
+    await step(`bar item "${key}" opens without a JS error`, () =>
+      page.click(`${PRIMARY_NAV_SELECTOR} ${tid(`nav-${key}`)}`),
+    );
+    opened.push(key);
+    await walkSwitch(key);
+  }
+  // A role with one bar item has no bar: its pages are on the switch.
+  if (barKeys.length === 0) await walkSwitch(null);
+  record(say(`pages opened (${opened.join(', ') || 'the one on screen'})`), true);
+
+  // Every item of the bar has its word under its icon, and every page has
+  // the Settings button on its first line.
+  const barWords = await page
+    .locator(`${PRIMARY_NAV_SELECTOR} button .app-nav-label`)
+    .evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim()));
+  const barItems = await page.locator(`${PRIMARY_NAV_SELECTOR} button`).count();
+  record(
+    say('every bar item has its word'),
+    barWords.length === barItems && barWords.every((w) => w.length > 0),
+    `${barWords.length} of ${barItems}`,
+  );
+  record(
+    say('the page has the Settings button'),
+    (await page.locator(tid('open-settings')).count()) === 1,
+  );
+
+  const moreSelector = `${PRIMARY_NAV_SELECTOR} ${tid('nav-more')}`;
+  if (await page.$(moreSelector)) {
+    await step('the More page opens without a JS error', () => page.click(moreSelector));
+    const moreKeys = await keysOf(
+      `${tid('more-nav-list')} [data-testid^="nav-"]:not([data-testid^="nav-badge"])`,
+      'nav-',
+    );
+    for (const key of moreKeys) {
+      await step(`page "${key}" (from More) opens without a JS error`, () =>
+        clickNavTab(page, key),
+      );
+    }
+  }
+
+  record(say('zero pageerror events'), pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));
+  // No tRPC call reaches the server, so a 401 is not expected and not filtered.
+  const unexpectedErrors = consoleErrors.filter((e) => !isNoise(e));
+  record(
+    say('zero unexpected console.error'),
+    unexpectedErrors.length === 0,
+    unexpectedErrors.slice(0, 3).join(' | '),
+  );
+  record(
+    say('every tRPC call was stubbed'),
+    unstubbed.size === 0,
+    unstubbed.size ? `unstubbed: ${[...unstubbed].sort().join(', ')}` : undefined,
+  );
+}
+
+async function run() {
+  const { browser, context } = await launchSmoke(CONTEXT_OPTIONS);
+  console.log(`▶ Browser smoke against ${BASE} (headless=${HEADLESS})\n`);
+  try {
+    let own: BrowserContext | null = context;
+    for (const persona of SMOKE_PERSONAS) {
+      const ctx = own ?? (await browser.newContext(CONTEXT_OPTIONS));
+      own = null;
+      try {
+        await walk(ctx, persona);
+      } catch (err) {
+        record(`${persona}: walked to the end`, false, (err as Error).message.split('\n')[0]);
+      } finally {
+        await ctx.close();
       }
     }
-
-    // Final aggregate check.
-    record('zero pageerror events', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));
-    // Allow-list: the refused WebSocket (blockRealtime) is logged to the
-    // console; that is noise, not a bug. No tRPC call reaches the server
-    // any more, so a 401 is no longer expected and no longer filtered.
-    const unexpectedErrors = consoleErrors.filter(
-      (e) => !/WebSocket connection to.*\/ws/i.test(e) && !/HTTP Authentication failed/.test(e),
-    );
-    record(
-      'zero unexpected console.error',
-      unexpectedErrors.length === 0,
-      unexpectedErrors.slice(0, 3).join(' | '),
-    );
-    record(
-      'every tRPC call was stubbed',
-      unstubbed.size === 0,
-      unstubbed.size ? `unstubbed: ${[...unstubbed].sort().join(', ')}` : undefined,
-    );
   } finally {
     await browser.close();
   }

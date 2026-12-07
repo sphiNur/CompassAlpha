@@ -336,6 +336,7 @@ export function ApprovalCard({
                 variant="primary"
                 loading={busy.approving}
                 disabled={!online || adjusting || held}
+                data-testid="approval-approve"
                 onClick={onApprove}
               >
                 {adjusting ? i18n.t('common.savingSlow') : i18n.t('approval.approve')}
