@@ -15,7 +15,7 @@ const KitPreview = lazy(() =>
 );
 
 export function KitPreviewGate({ children }: { children: ReactNode }) {
-  const [asked, setAsked] = useState(previewAsked);
+  const [asked, setAsked] = useState(() => previewAsked());
   if (!asked) return <>{children}</>;
   return (
     <Suspense fallback={null}>

@@ -95,6 +95,10 @@ if (import.meta.main) {
   let dist = args.dist ? resolve(args.dist) : null;
   if (!dist) {
     dist = mkdtempSync(join(tmpdir(), 'compass-visual-'));
+    // The pictures are of the component preview, which a build has only
+    // when asked (apps/web/src/lib/kitPreview.ts). A --dist given by the
+    // caller must have been built the same way.
+    process.env.VITE_ENABLE_KIT_PREVIEW = '1';
     const built = run('pnpm', [
       '--filter',
       '@compass/web',
