@@ -82,11 +82,65 @@ export const FONT_SIZE_SCALE = {
   'old-tiny': ['0.5625rem', { lineHeight: '1.3' }],
 };
 
+/**
+ * The type scale of the new interface (apps/web/src/next/, roadmap P2-04).
+ *
+ * It takes the plain names; the present interface keeps `text-old-*`. The
+ * sizes are one step up from the scale above, for the reasons recorded
+ * with the owner's decision 5 (2026-12): the most used size was 11 px,
+ * and what is read at 11 px (units, last quantity, store) is what
+ * receiving has to check. In px at the default 16 px root:
+ *
+ *   hero 22   the one figure a screen is about: a total, cash to hand in
+ *   head 20   the first line: store and day
+ *   num 18    quantities and amounts in a row
+ *   title 17  a group's or a card's title
+ *   body 16   product names, words on buttons, explanations
+ *   sub 14    units, last quantity, stall, time
+ *   min 13    badges, footnotes: the smallest text there is
+ *   bar 12    the labels of the bottom bar, and nothing else
+ *
+ * This is the one place they are set: a step down for everything is a
+ * change of this table. In rem, like the scale above. A test in
+ * apps/web/src/next keeps other sizes out of the new interface.
+ */
+export const NEXT_FONT_SIZE_SCALE = {
+  hero: ['1.375rem', { lineHeight: '1.2', fontWeight: '600' }],
+  head: ['1.25rem', { lineHeight: '1.25', fontWeight: '600' }],
+  num: ['1.125rem', { lineHeight: '1.3' }],
+  title: ['1.0625rem', { lineHeight: '1.3', fontWeight: '600' }],
+  body: ['1rem', { lineHeight: '1.4' }],
+  sub: ['0.875rem', { lineHeight: '1.4' }],
+  min: ['0.8125rem', { lineHeight: '1.35' }],
+  bar: ['0.75rem', { lineHeight: '1.25' }],
+};
+
+/**
+ * The sizes of the new interface's controls (design 06 §3), as spacing
+ * names: `h-tap`, `min-h-row`, `px-page`. In px at the default root:
+ *
+ *   tap 44     the least a control may be, in both directions
+ *   key 48     the keys used with one hand at the market: plus, minus, tick
+ *   action 52  the main button, and the first line of a screen
+ *   row 56     the least height of a list row
+ *   dock 60    the bottom bar
+ *   page 16    the space at the left and right of a screen
+ */
+export const NEXT_SPACING = {
+  tap: '2.75rem',
+  key: '3rem',
+  action: '3.25rem',
+  row: '3.5rem',
+  dock: '3.75rem',
+  page: '1rem',
+};
+
 /** @type {Partial<import('tailwindcss').Config>} */
 export default {
   theme: {
     extend: {
-      fontSize: FONT_SIZE_SCALE,
+      fontSize: { ...FONT_SIZE_SCALE, ...NEXT_FONT_SIZE_SCALE },
+      spacing: NEXT_SPACING,
     },
   },
 };

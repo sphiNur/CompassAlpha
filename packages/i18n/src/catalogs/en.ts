@@ -780,6 +780,18 @@ export const en = {
   'next.header.notSentHeld': 'Could not be sent: {n}',
   'next.header.me': 'Me and settings',
   'next.refused': 'That page cannot be opened here.',
+  // P2-04 (2026-12): the words its components say themselves.
+  'next.kit.less': 'Less: {name}',
+  'next.kit.more': 'More: {name}',
+  'next.kit.qtyOf': 'Quantity: {name}',
+  'next.kit.noAmount': 'Amount not shown',
+  'next.kit.noQty': 'No quantity',
+  'next.kit.loading': 'Loading',
+  'next.kit.slow': 'The connection is slow. Still loading.',
+  'next.kit.offline': 'No connection. This is the last data.',
+  'next.kit.offlineSince': 'No connection · data from {time}',
+  'next.kit.failed': 'This could not be loaded.',
+  'next.kit.failedCode': 'Code for the administrator: {code}',
   'shell.pageNotLoaded.title': 'This page has not downloaded yet',
   'shell.pageNotLoaded.body':
     'It needs a connection to open. It loads by itself once you are online, or tap Retry.',

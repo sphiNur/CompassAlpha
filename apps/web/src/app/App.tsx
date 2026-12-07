@@ -23,6 +23,7 @@ import { useRealtime } from '../hooks/useRealtime';
 import { useRefetchFailedOnReconnect } from '../hooks/useRefetchFailedOnReconnect';
 import { useWarmRunQueries } from './useWarmRunQueries';
 import { AuthGate } from './AuthGate';
+import { KitPreviewGate } from './KitPreviewGate';
 import { ShellSwitch } from './ShellSwitch';
 import { UiLabelsBridge } from './UiLabelsBridge';
 
@@ -254,17 +255,21 @@ export function App() {
             (useConfirm), not Telegram's native popup. */}
         <ConfirmProvider>
           <ToastProvider>
-            <trpc.Provider client={trpcClient} queryClient={queryClient}>
-              <QueryClientProvider client={queryClient}>
-                <QueryConsumers>
-                  <AuthGate>
-                    <CacheRestoreGate>
-                      <ShellSwitch />
-                    </CacheRestoreGate>
-                  </AuthGate>
-                </QueryConsumers>
-              </QueryClientProvider>
-            </trpc.Provider>
+            {/* P2-04: the component preview of the new interface, when
+                this start asks for it; nothing below is started then. */}
+            <KitPreviewGate>
+              <trpc.Provider client={trpcClient} queryClient={queryClient}>
+                <QueryClientProvider client={queryClient}>
+                  <QueryConsumers>
+                    <AuthGate>
+                      <CacheRestoreGate>
+                        <ShellSwitch />
+                      </CacheRestoreGate>
+                    </AuthGate>
+                  </QueryConsumers>
+                </QueryClientProvider>
+              </trpc.Provider>
+            </KitPreviewGate>
           </ToastProvider>
         </ConfirmProvider>
       </UiLabelsBridge>
