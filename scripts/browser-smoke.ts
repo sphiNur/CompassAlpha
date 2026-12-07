@@ -175,21 +175,41 @@ async function walk(context: BrowserContext, persona: SmokePersona): Promise<voi
     (key) => key !== 'more',
   );
   const opened: string[] = [];
+  /**
+   * The page a tap asked for is the one on screen: `current` (its bar item
+   * or its option of the switch, marked as the current one) is there and
+   * the change of page has ended. 2026-12: the walk used to give a tap
+   * 400 ms. Against the live address a page changed later than that, the
+   * walk read the switch of the page before, tapped its options and went
+   * back there; when that page left in between, the tap timed out.
+   */
+  const shown = async (current: string) => {
+    await page.waitForSelector(current, { timeout: 15_000 });
+    await page.waitForFunction(() => !document.documentElement.dataset.vt, undefined, {
+      timeout: 15_000,
+    });
+  };
+  const barItemShown = (key: string) =>
+    shown(`${PRIMARY_NAV_SELECTOR} ${tid(`nav-${key}`)}[aria-current="page"]`);
   /** The other pages of the item on screen, from the switch on its first line. */
   const walkSwitch = async (from: string | null) => {
     const members = await keysOf(`${tid('group-switch')} [data-testid^="group-"]`, 'group-');
     for (const member of members) {
       if (member === from) continue;
-      await step(`page "${member}" (from the switch) opens without a JS error`, () =>
-        page.click(tid(`group-${member}`)),
-      );
+      await step(`page "${member}" (from the switch) opens without a JS error`, async () => {
+        await page.click(tid(`group-${member}`));
+        await shown(
+          `${tid('group-switch')} [role="radio"][aria-checked="true"] ${tid(`group-${member}`)}`,
+        );
+      });
       opened.push(member);
     }
   };
   for (const key of barKeys) {
-    await step(`bar item "${key}" opens without a JS error`, () =>
-      page.click(`${PRIMARY_NAV_SELECTOR} ${tid(`nav-${key}`)}`),
-    );
+    await step(`bar item "${key}" opens without a JS error`, async () => {
+      await page.click(`${PRIMARY_NAV_SELECTOR} ${tid(`nav-${key}`)}`);
+      await barItemShown(key);
+    });
     opened.push(key);
     await walkSwitch(key);
   }
@@ -215,7 +235,10 @@ async function walk(context: BrowserContext, persona: SmokePersona): Promise<voi
 
   const moreSelector = `${PRIMARY_NAV_SELECTOR} ${tid('nav-more')}`;
   if (await page.$(moreSelector)) {
-    await step('the More page opens without a JS error', () => page.click(moreSelector));
+    await step('the More page opens without a JS error', async () => {
+      await page.click(moreSelector);
+      await barItemShown('more');
+    });
     const moreKeys = await keysOf(
       `${tid('more-nav-list')} [data-testid^="nav-"]:not([data-testid^="nav-badge"])`,
       'nav-',
