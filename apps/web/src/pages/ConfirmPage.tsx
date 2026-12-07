@@ -32,7 +32,6 @@ import { usePhotoUploader } from '../hooks/usePhotoUploader';
 import { useOfflineQueue } from '../hooks/useOfflineQueue';
 import { useQueueOnNetworkError } from '../hooks/useOfflineWrite';
 import { PendingSyncNotice } from '../components/PendingSyncNotice';
-import { pendingChangeCount } from '../lib/pendingChanges';
 import { overlayPendingWrites, pendingStoreIds, withData } from './runs/lib/pendingOverlay';
 import { StoreContextEmpty } from '../components/NoStoreYet';
 import { PageStoreLine } from '../components/PageStoreLine';
@@ -445,7 +444,11 @@ export function ConfirmPage() {
           of this page; since 2026-12-07 on the page's first line, beside
           the Settings button, with the day of the run being received. */}
       <PageStoreLine date={activeRun?.runDate} />
-      <PendingSyncNotice count={pendingChangeCount(offline.pendingEntries)} />
+      <PendingSyncNotice
+        entries={offline.pendingEntries}
+        onRetry={offline.retryHeld}
+        onDiscard={offline.discardHeld}
+      />
       <div className="flex flex-col gap-3 px-4">
         {runsView.kind === 'error' || (runsView.kind === 'ready' && runsView.stale) ? (
           <Banner

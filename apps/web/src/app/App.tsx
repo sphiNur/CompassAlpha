@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, onlineManager, useQueryClient } from '@tanstack/react-query';
 import { ConfirmProvider, ThemeProvider, ToastProvider } from '@compass/ui';
 import { initLogger, getLogger } from '@compass/telemetry';
@@ -21,7 +21,6 @@ import { useScrollTapSuppression } from '../hooks/useScrollTapSuppression';
 import { useVersionCheck } from '../hooks/useVersionCheck';
 import { useRealtime } from '../hooks/useRealtime';
 import { useRefetchFailedOnReconnect } from '../hooks/useRefetchFailedOnReconnect';
-import { useOutboxReplay } from '../hooks/useOutboxReplay';
 import { useWarmRunQueries } from './useWarmRunQueries';
 import { AuthGate } from './AuthGate';
 import { Shell } from './Shell';
@@ -122,11 +121,46 @@ function QueryConsumers({ children }: { children: ReactNode }) {
   useVersionCheck();
   useRefetchFailedOnReconnect();
   useQueryCachePersistence();
-  // CMP-FE-3: writes queued offline on any page replay from here.
-  useOutboxReplay();
   // DX-PFE-3: the purchase tab's run queries start before the gates below.
   useWarmRunQueries();
-  return <>{children}</>;
+  return (
+    <>
+      <OutboxReplayLoader />
+      {children}
+    </>
+  );
+}
+
+/**
+ * CMP-FE-3: writes queued offline on any page replay from here
+ * (hooks/useOutboxReplay.ts). P2-08 (2026-12): loaded after start, like
+ * the stall watch above: the outbox is not needed to draw the first page,
+ * and the startup chunk has a size budget. Until it has loaded, a write a
+ * page queues stays queued; the replay's first act is a flush. Without a
+ * connection the load is tried again, as the replay itself would be.
+ */
+function OutboxReplayLoader() {
+  const [Replay, setReplay] = useState<ComponentType | null>(null);
+  useEffect(() => {
+    let timer = 0;
+    let gone = false;
+    const load = () => {
+      import('../hooks/useOutboxReplay').then(
+        (m) => {
+          if (!gone) setReplay(() => m.OutboxReplay);
+        },
+        () => {
+          if (!gone) timer = window.setTimeout(load, 15_000);
+        },
+      );
+    };
+    load();
+    return () => {
+      gone = true;
+      window.clearTimeout(timer);
+    };
+  }, []);
+  return Replay ? <Replay /> : null;
 }
 
 /** Longest the first screen waits for the saved copy before drawing anyway. */

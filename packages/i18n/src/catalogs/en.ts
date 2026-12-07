@@ -1578,6 +1578,16 @@ export const en = {
   'offline.drop.generic':
     '"{action}" was not sent and was dropped. Open the item and redo it if needed.',
   'offline.drop.detail': 'It was: {what}.',
+  'offline.held.withAction':
+    '"{action}" could not be sent yet. It is kept on this phone and will be tried again.',
+  'offline.held.generic':
+    'A change saved on this phone could not be sent yet. It is kept and will be tried again.',
+  'offline.held.count': '{n, plural, one {# change} other {# changes}} could not be sent',
+  'offline.held.discard': 'Discard',
+  'offline.held.discardTitle':
+    '{n, plural, one {Discard # unsent change?} other {Discard # unsent changes?}}',
+  'offline.held.discardBody':
+    'They were never sent. After this they are gone from this phone; enter them again if they are still needed.',
   'confirm.final.title': 'Confirm receipt for this store?',
   'confirm.final.part.ok': 'OK: {n}',
   'confirm.final.part.short': 'Short: {n}',
