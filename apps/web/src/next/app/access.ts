@@ -236,6 +236,9 @@ export function litBarKey(who: Who, storeId: string | null, route: NextRoute): B
 export function upFrom(who: Who, storeId: string | null, route: NextRoute): NextRoute | null {
   const parent = parentOf(route);
   if (parent) {
+    // Me is one tap from every screen (the picture on the first line),
+    // whether or not the person's bar or More has it.
+    if (parent.name === 'me') return parent;
     const reachable = canOpen(who, parent) && placeOf(who, storeId, barKeyOf(parent)) !== null;
     return reachable ? parent : firstScreen(who, storeId);
   }

@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./businessDate": "./src/businessDate.ts",
+    "./home": "./src/home.ts",
     "./idempotency": "./src/idempotency.ts",
     "./limits": "./src/limits.ts",
     "./money": "./src/money.ts",

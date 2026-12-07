@@ -47,6 +47,7 @@ import {
   nextSmokeSession,
   smokeBase,
   smokeSession,
+  smokeTodos,
   stubAppReads,
   stubSignIn,
   stubTelegramSdk,
@@ -341,6 +342,27 @@ async function walkNext(context: BrowserContext, persona: SmokePersona): Promise
     opened.join(' '),
   );
 
+  // What waits (home.today): where the bar has Today, each thing is
+  // counted on the bar once, and Today lists them all.
+  const waiting = smokeTodos(nextSmokeSession(persona)).length;
+  const todayItem = page.locator(tid('next-bar-today'));
+  if ((await todayItem.count()) === 1) {
+    const numbers = await page
+      .locator(`${tid('next-bar')} [data-testid^="next-bar-badge-"]`)
+      .evaluateAll((els) => els.map((e) => Number(e.textContent)));
+    const onBar = numbers.reduce((sum, n) => sum + n, 0);
+    record(say('the bar counts each thing that waits once'), onBar === waiting, `${onBar}`);
+    await todayItem.click();
+    let listed = '';
+    try {
+      await page.waitForSelector(tid('next-today'), { timeout: 5_000 });
+      listed = (await page.locator(tid('next-today')).getAttribute('data-count')) ?? '';
+    } catch {
+      /* recorded below */
+    }
+    record(say('Today lists what waits'), listed === String(waiting), `listed=${listed}`);
+  }
+
   // The picture in the first line opens Me; the address survives a reload
   // (the server answers any address with the app).
   await page.click(tid('next-avatar'));
@@ -355,6 +377,11 @@ async function walkNext(context: BrowserContext, persona: SmokePersona): Promise
     /* recorded below */
   }
   record(say('a reload opens the same screen'), back, `${me} → ${pathname()}`);
+  record(
+    say('Me has the languages and light or dark'),
+    (await page.locator(tid('next-me-language')).count()) === 1 &&
+      (await page.locator(tid('next-me-look')).count()) === 1,
+  );
   record(
     say('the way back to the present interface is on the screen'),
     (await page.locator(tid('next-back-to-classic')).count()) === 1,

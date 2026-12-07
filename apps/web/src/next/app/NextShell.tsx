@@ -15,10 +15,18 @@ import { decodeStartParam } from '@compass/contracts/startParam';
 import { LoadingState, useToast } from '@compass/ui';
 import { useI18n } from '../../hooks/useI18n';
 import { ALL_STORES, useAuthStore, type AuthSession } from '../../stores/authStore';
+import { useLeaveNext } from '../data/useLeaveNext';
+import { useMe } from '../data/useMe';
+import { useToday } from '../data/useToday';
+import { useUnsentChanges } from '../data/useUnsentChanges';
 import { useUnsynced } from '../data/useUnsynced';
+import { OfflineNote } from '../kit';
 import { getPlatform, usePlatformInsets } from '../platform';
+import { MePage } from '../screens/MePage';
+import { MeSyncPage } from '../screens/MeSyncPage';
 import { MorePage } from '../screens/MorePage';
 import { Placeholder } from '../screens/Placeholder';
+import { TodayPage } from '../screens/TodayPage';
 import {
   barFor,
   barKeyOf,
@@ -31,7 +39,7 @@ import {
 } from './access';
 import { BAR_LOOK } from './BottomBar';
 import { Frame } from './Frame';
-import { headerDate } from './headerDate';
+import { clockText, headerDate } from './headerDate';
 import {
   landing,
   markStartParamOpened,
@@ -41,6 +49,7 @@ import {
 } from './landing';
 import { go, readHere, useHere } from './location';
 import { parsePath, pathOf, routeOfStart, storeOf, withStore, type NextRoute } from './routes';
+import { badgesFor } from './todos';
 
 type Store = AuthSession['stores'][number];
 
@@ -85,6 +94,7 @@ function SignedIn({ session }: { session: AuthSession }) {
   const currentStoreId = useAuthStore((s) => s.currentStoreId);
   const setCurrentStore = useAuthStore((s) => s.setCurrentStore);
   const unsynced = useUnsynced();
+  const today = useToday();
   const now = useNow();
   const here = useHere();
 
@@ -178,6 +188,7 @@ function SignedIn({ session }: { session: AuthSession }) {
   // Back: one step up; from a screen outside the bar, the first screen.
   const storeId = routeStoreId ?? homeStoreId;
   const bar = useMemo(() => barFor(who, storeId), [who, storeId]);
+  const badges = useMemo(() => badgesFor(bar, today.todos), [bar, today.todos]);
   const up = useMemo(() => (route ? upFrom(who, storeId, route) : null), [route, who, storeId]);
   const upPath = up ? pathOf(up) : null;
   useEffect(() => {
@@ -193,7 +204,22 @@ function SignedIn({ session }: { session: AuthSession }) {
   const pickable = store ? stores.filter((s) => canOpen(who, withStore(route, s.id))) : [];
   const dayStore = store ?? stores.find((s) => s.id === homeStoreId);
   const ownKey = barKeyOf(route);
-  const title = ownKey ? i18n.t(BAR_LOOK[ownKey].label) : '';
+  const title =
+    route.name === 'me'
+      ? i18n.t('next.bar.me')
+      : route.name === 'meSync'
+        ? i18n.t('next.sync.title')
+        : ownKey
+          ? i18n.t(BAR_LOOK[ownKey].label)
+          : '';
+  // No connection, or a server that did not answer: say so, and from
+  // when the numbers on screen are.
+  const notice =
+    today.behind && today.readAt !== null ? (
+      <OfflineNote time={clockText(today.readAt)} />
+    ) : today.offline ? (
+      <OfflineNote />
+    ) : null;
 
   return (
     <Frame
@@ -215,6 +241,8 @@ function SignedIn({ session }: { session: AuthSession }) {
       topInset={platform.topInset}
       bar={bar}
       activeBar={litBarKey(who, storeId, route)}
+      badges={badges}
+      notice={notice}
       onGo={(to) => {
         platform.tap();
         go(to);
@@ -222,11 +250,37 @@ function SignedIn({ session }: { session: AuthSession }) {
     >
       {route.name === 'more' ? (
         <MorePage items={moreFor(who, storeId)} onGo={(to) => go(to)} />
+      ) : route.name === 'today' ? (
+        <TodayPage today={today} onGo={(to) => go(to)} />
+      ) : route.name === 'me' ? (
+        <MeScreen unsynced={unsynced} />
+      ) : route.name === 'meSync' ? (
+        <MeSyncScreen />
       ) : (
         <Placeholder screen={route.name} />
       )}
     </Frame>
   );
+}
+
+/** Me, with what it shows read where it is drawn: other screens do not ask for it. */
+function MeScreen({ unsynced }: { unsynced: ReturnType<typeof useUnsynced> }) {
+  const me = useMe();
+  const { leave, leaving } = useLeaveNext();
+  if (!me) return null;
+  return (
+    <MePage
+      me={me}
+      unsynced={unsynced}
+      onOpenUnsynced={() => go({ name: 'meSync' })}
+      onLeave={leave}
+      leaving={leaving}
+    />
+  );
+}
+
+function MeSyncScreen() {
+  return <MeSyncPage {...useUnsentChanges()} />;
 }
 
 /** A saved address as the two parts parsePath takes. */
