@@ -35,7 +35,7 @@ import {
 import { useCurrency } from '../hooks/useCurrency';
 import { StoreContextEmpty } from '../components/NoStoreYet';
 import { PageStoreLine } from '../components/PageStoreLine';
-import { frozenOrderDate } from './order/orderDate';
+import { frozenOrderDate, storeDayOf, type StoreDay } from './order/orderDate';
 import { useStoreContext } from '../hooks/useStoreContext';
 import { sentBatchCount } from './order/batchCount';
 import { orderableSkus } from './order/catalogGroups';
@@ -86,6 +86,12 @@ export function OrderPage() {
   // refuse and prompt the user to pick (added 2026-05-05).
   const storeCtx = useStoreContext();
   const currentStoreId = storeCtx.kind === 'specific' ? storeCtx.storeId : null;
+  // P2-07: and on the store's own day, which may start later than midnight.
+  const dayOfStore = storeDayOf(session?.stores, currentStoreId, orgTimeZone);
+  const storeDay = useMemo<StoreDay>(
+    () => ({ timeZone: dayOfStore.timeZone, startsAt: dayOfStore.startsAt }),
+    [dayOfStore.timeZone, dayOfStore.startsAt],
+  );
   const [reviewOpen, setReviewOpen] = useState(false);
   // 2026-07-30: BatchStrip was written but never rendered, so the
   // "今日 N 批" count in the sticky bar was a dead number -- it told you
@@ -129,14 +135,14 @@ export function OrderPage() {
   const offline = useOfflineQueue();
   const { handleQtyChange, flushAllPendingAdjusts, serializeOnStore } = useAdjustQueue({
     memberId: session?.member.memberId,
-    orgTimeZone,
+    storeDay,
     newBatchRef,
     editSentRef,
     sendQueued: offline.sendQueued,
   });
   const saveExtras = useExtrasSave({
     storeId: currentStoreId,
-    orgTimeZone,
+    storeDay,
     sendQueued: offline.sendQueued,
     serializeOnStore,
   });
@@ -397,7 +403,7 @@ export function OrderPage() {
   // "Thursday, July 30" above a Chinese item list.
   const dateLabel = dateFmt.weekdayLong(new Date());
   /** The day this order is for: the store line of the page and of a receipt. */
-  const orderDate = frozenOrderDate(sessionQuery.data, orgTimeZone);
+  const orderDate = frozenOrderDate(sessionQuery.data, storeDay);
 
   /** Open a batch from the day's list (the default one closes the view). */
   const selectBatch = (id: string) => {

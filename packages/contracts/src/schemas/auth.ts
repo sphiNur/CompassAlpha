@@ -63,6 +63,13 @@ export const StoreSummarySchema = z.object({
   name: z.string(),
   code: z.string().nullable(),
   isActive: z.boolean(),
+  /** The zone this store's day is read in: its own, else the organisation's.
+   *  Optional, as `dayStartsAt`: a session kept on a device from before
+   *  P2-07 (2026-12) has neither, and reads as the organisation's zone
+   *  and midnight. */
+  timeZone: z.string().optional(),
+  /** When its business day starts, "HH:MM"; "00:00" is the calendar day. */
+  dayStartsAt: z.string().optional(),
 });
 
 /**

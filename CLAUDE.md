@@ -44,6 +44,7 @@ DATABASE_URL=postgres://…/compass_test_x JWT_SECRET=<≥32 chars> JWT_REFRESH_
 - **Optimistic concurrency.** Commands carry `expectedSeq` from the screen; the server refuses a stale one (`staleSeq`).
 - **Money.** One rule for every total: each line `qty × price` rounded half-up to cents, totals added in integer cents (`packages/contracts/src/money.ts`; the SQL side is `runMoneyLinesSql` in `apps/api/src/services/runMoney.ts`). Prices have ≤ 2 decimals, quantities ≤ 3. Do not sum floats in new code.
 - **Prices are permissioned.** A reader sees amounts for a store only with effective `prices.view` there (roles + allow/deny overrides); the server nulls money fields otherwise. New endpoints that return money must follow this.
+- **Which day it is at a store.** `businessDate(now, zone, startsAt)` in `packages/contracts/src/businessDate.ts`, shared by the API (`storeToday`, `loadStoreToday` in `apps/api/src/services/timeZone.ts`) and the web (`pages/order/orderDate.ts`): the date in the store's zone (the organisation's when it has none), and the day before until `inventory.stores.business_day_starts_at` (default 00:00, which is the calendar day). Orders, the daily close and sales are dated by it; do not call `todayInTz` for a store's day in new code. A run is the organisation's and keeps `orgToday`.
 - **Numbers typed by people** go through the shared decimal field / parser in `packages/ui` (`useDecimalField`, `readDecimalText`), which keeps the raw text while typing and reads separators per UI language.
 
 ## i18n

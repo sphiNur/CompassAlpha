@@ -14,7 +14,6 @@
 import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { NavCountsInputSchema } from '@compass/contracts';
 import { schema as s } from '@compass/db';
-import { todayInTz } from '@compass/domain';
 import { authedProcedure, router } from '../trpc';
 import {
   effectivePermissionsForStore,
@@ -22,7 +21,7 @@ import {
   getActorStoreIdsForPermission,
   resolveRunCreateStoreScope,
 } from '../../services/storeScope';
-import { storeTimeZone } from '../../services/timeZone';
+import { storeToday } from '../../services/timeZone';
 
 /** No store can have this id; keeps `inArray` from meeting an empty list. */
 const NO_STORE = '00000000-0000-0000-0000-000000000000';
@@ -175,10 +174,16 @@ export const navRouter = router({
       if (storePerms.has('settlement.record')) {
         const store = await tx.query.stores.findFirst({
           where: (st, { and: and2, eq: eq2 }) => and2(eq2(st.id, input.storeId!), eq2(st.orgId, orgId)),
-          columns: { id: true, timezone: true, isActive: true, deletedAt: true },
+          columns: {
+            id: true,
+            timezone: true,
+            businessDayStartsAt: true,
+            isActive: true,
+            deletedAt: true,
+          },
         });
         if (store && store.isActive && !store.deletedAt) {
-          const today = todayInTz(storeTimeZone(store.timezone, session.orgTimezone));
+          const today = storeToday(store, session.orgTimezone);
           const filed = await tx.query.storeDailySettlements.findFirst({
             where: (row, { and: and2, eq: eq2 }) =>
               and2(

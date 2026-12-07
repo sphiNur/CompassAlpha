@@ -526,6 +526,13 @@
       "when": 1792540000022,
       "tag": "0074_outbox_failed_at",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1792540000023,
+      "tag": "0075_store_business_day",
+      "breakpoints": true
     }
   ]
 }

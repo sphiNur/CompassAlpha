@@ -7,18 +7,18 @@ import { trpc } from '../../lib/trpc';
 import { staysQueued } from '../../lib/outbox/policy';
 import { useErrToast } from '../../hooks/useErrToast';
 import type { useOfflineQueue } from '../../hooks/useOfflineQueue';
-import { frozenOrderDate } from './orderDate';
+import { frozenOrderDate, type StoreDay } from './orderDate';
 import { isLockedStatus } from './batchStatus';
 import type { ExtraLine } from './extraRows';
 
 export function useExtrasSave({
   storeId,
-  orgTimeZone,
+  storeDay,
   sendQueued,
   serializeOnStore,
 }: {
   storeId: string | null;
-  orgTimeZone: string | undefined;
+  storeDay: StoreDay;
   sendQueued: ReturnType<typeof useOfflineQueue>['sendQueued'];
   /** useAdjustQueue's per-store queue. */
   serializeOnStore: <T>(storeId: string, fn: () => Promise<T>) => Promise<T>;
@@ -94,7 +94,7 @@ export function useExtrasSave({
         // addresses the session by store without one.
         const queuedInput =
           'storeId' in input && !input.date
-            ? { ...input, date: frozenOrderDate(cached, orgTimeZone) }
+            ? { ...input, date: frozenOrderDate(cached, storeDay) }
             : input;
         let res: { sessionId: string | null } | undefined;
         try {
@@ -122,6 +122,6 @@ export function useExtrasSave({
         }
       });
     },
-    [storeId, orgTimeZone, sendQueued, serializeOnStore, setSessionExtras, utils.order],
+    [storeId, storeDay, sendQueued, serializeOnStore, setSessionExtras, utils.order],
   );
 }
