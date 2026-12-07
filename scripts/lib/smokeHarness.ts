@@ -279,6 +279,28 @@ export function smokeSession(persona: SmokePersona): Session {
   };
 }
 
+/**
+ * The store of the personas who are shown the second interface (roadmap
+ * P2-03). Its addresses carry the store's id and take nothing but a UUID,
+ * as every real store has.
+ */
+export const NEXT_STORE_ID = '5b1e0c7a-3d42-4f8e-9a61-2c7d8e9f0a1b';
+
+/** The same persona, switched to the second interface, in a store with a real id. */
+export function nextSmokeSession(persona: SmokePersona): Session {
+  const base = smokeSession(persona);
+  const moved = <T>(byStore: Record<string, T>): Record<string, T> =>
+    Object.fromEntries(Object.entries(byStore).map(([, value]) => [NEXT_STORE_ID, value]));
+  return {
+    ...base,
+    ui: { own: 'next', stores: {} },
+    stores: base.stores.map((store) => ({ ...store, id: NEXT_STORE_ID })),
+    storePermissions: moved(base.storePermissions),
+    storeRanks: moved(base.storeRanks),
+    adminStoreIds: base.adminStoreIds.map(() => NEXT_STORE_ID),
+  };
+}
+
 export const fakeTokens = {
   accessToken: 'smoke-access-token',
   refreshToken: 'smoke-refresh-token',

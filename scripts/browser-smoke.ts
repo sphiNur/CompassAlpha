@@ -17,6 +17,10 @@
  *   4. Do that once for each persona (super admin, store manager, store
  *      staff, purchaser): each sees its own bar and its own pages.
  *
+ *   5. Then once more for each persona switched to the second interface
+ *      (roadmap P2-03): its frame, its bar and its addresses. Its screens
+ *      are walked as they are built.
+ *
  * Nothing here reads the words on the screen or expects a given set of bar
  * items: elements are found by `data-testid` (roadmap P2-01, 2026-12).
  *
@@ -40,6 +44,7 @@ import {
   catchUnstubbedTrpc,
   createReport,
   launchSmoke,
+  nextSmokeSession,
   smokeBase,
   smokeSession,
   stubAppReads,
@@ -265,6 +270,111 @@ async function walk(context: BrowserContext, persona: SmokePersona): Promise<voi
   );
 }
 
+/**
+ * Opens the app as one persona who is shown the second interface, and
+ * opens every screen its bar leads to. The screens are placeholders until
+ * they are built; what is checked is the frame around them: it appears,
+ * the bar leads somewhere and says where one is, an address opens its
+ * screen again after a reload, and the way back to the present interface
+ * is on the screen.
+ */
+async function walkNext(context: BrowserContext, persona: SmokePersona): Promise<void> {
+  const say = (name: string) => `${persona}, second interface: ${name}`;
+  const unstubbed = await catchUnstubbedTrpc(context, new Set(['system.log']));
+  await stubTelegramSdk(context);
+  await stubSignIn(context, nextSmokeSession(persona));
+  await stubAppReads(context);
+  await blockRealtime(context);
+
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('console', (msg: ConsoleMessage) => {
+    if (msg.type() === 'error' && !isNoise(msg.text())) errors.push(msg.text());
+  });
+  page.on('pageerror', (err) => errors.push(`${err.name}: ${err.message}`));
+  const pathname = () => new URL(page.url()).pathname;
+
+  await page.goto(BASE + '/', { waitUntil: 'domcontentloaded', timeout: 30_000 });
+  try {
+    await page.waitForSelector(tid('next-shell'), { timeout: 20_000 });
+    record(say('its frame appears'), true);
+  } catch {
+    record(say('its frame appears'), false, `no frame; the address is ${pathname()}`);
+    await page.screenshot({ path: failureShot(`smoke-failure-next-${persona}.png`) });
+    return;
+  }
+  await page.waitForFunction(() => window.location.pathname.startsWith('/n/'), null, {
+    timeout: 5_000,
+  });
+  record(say('the first screen has an address'), pathname().startsWith('/n/'), pathname());
+  record(say('the first line is there'), (await page.locator(tid('next-header')).count()) === 1);
+
+  const items = page.locator(`${tid('next-bar')} button`);
+  const count = await items.count();
+  const words = await page
+    .locator(`${tid('next-bar')} .next-bar-label`)
+    .evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim()));
+  record(
+    say('every bar item has its word'),
+    count >= 2 && words.length === count && words.every((w) => w.length > 0),
+    `${words.length} of ${count}`,
+  );
+  const opened: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const item = items.nth(i);
+    const key = ((await item.getAttribute('data-testid')) ?? '').replace('next-bar-', '');
+    const before = errors.length;
+    await item.click();
+    await page.waitForTimeout(300);
+    const lit = (await item.getAttribute('aria-current')) === 'page';
+    const drawn = (await page.locator(tid('next-main')).count()) === 1;
+    record(
+      say(`bar item "${key}" opens its screen`),
+      lit && drawn && errors.length === before,
+      `lit=${lit} drawn=${drawn} errors=+${errors.length - before} at ${pathname()}`,
+    );
+    opened.push(pathname());
+  }
+  record(
+    say('each bar item has its own address'),
+    new Set(opened).size === opened.length,
+    opened.join(' '),
+  );
+
+  // The picture in the first line opens Me; the address survives a reload
+  // (the server answers any address with the app).
+  await page.click(tid('next-avatar'));
+  await page.waitForTimeout(300);
+  const me = pathname();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  let back = false;
+  try {
+    await page.waitForSelector(tid('next-shell'), { timeout: 20_000 });
+    back = pathname() === me;
+  } catch {
+    /* recorded below */
+  }
+  record(say('a reload opens the same screen'), back, `${me} → ${pathname()}`);
+  record(
+    say('the way back to the present interface is on the screen'),
+    (await page.locator(tid('next-back-to-classic')).count()) === 1,
+  );
+
+  record(say('zero JS errors'), errors.length === 0, errors.slice(0, 3).join(' | '));
+  record(
+    say('every tRPC call was stubbed'),
+    unstubbed.size === 0,
+    unstubbed.size ? `unstubbed: ${[...unstubbed].sort().join(', ')}` : undefined,
+  );
+}
+
+/**
+ * A rollback can restore a release from before the second interface had
+ * its frame; the deploy says so (scripts/deploy.ts) and that walk is left
+ * out, as the release has nothing for it to open.
+ */
+const WALK_NEXT = process.env.COMPASS_SMOKE_NO_NEXT_SHELL !== '1';
+
 async function run() {
   const { browser, context } = await launchSmoke(CONTEXT_OPTIONS);
   console.log(`▶ Browser smoke against ${BASE} (headless=${HEADLESS})\n`);
@@ -277,6 +387,21 @@ async function run() {
         await walk(ctx, persona);
       } catch (err) {
         record(`${persona}: walked to the end`, false, (err as Error).message.split('\n')[0]);
+      } finally {
+        await ctx.close();
+      }
+    }
+    if (!WALK_NEXT) console.log('  (the second interface is not walked: this release has none)');
+    for (const persona of WALK_NEXT ? SMOKE_PERSONAS : []) {
+      const ctx = await browser.newContext(CONTEXT_OPTIONS);
+      try {
+        await walkNext(ctx, persona);
+      } catch (err) {
+        record(
+          `${persona}, second interface: walked to the end`,
+          false,
+          (err as Error).message.split('\n')[0],
+        );
       } finally {
         await ctx.close();
       }

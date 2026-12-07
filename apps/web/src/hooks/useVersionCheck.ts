@@ -10,7 +10,11 @@
  * after the prompt, whatever the user was doing — so every deploy
  * refreshed the page under everyone online and discarded what they had
  * typed. The only unasked reload left is for an app that has been in the
- * background for a while with nothing to lose (see `mayAutoReload`).
+ * background for a while with nothing to lose (see `mayAutoReload`), and,
+ * since P2-03 (2026-12), for one that has just come back from such a
+ * time away and has not been touched yet (`cameBack` in
+ * lib/versionCheck.ts): a phone freezes a page it has put aside, so the
+ * first reload may never have happened.
  *
  * The build id lives in `<meta name="compass-build">` in index.html and
  * is interpolated by vite.config.ts at build time.
@@ -65,6 +69,7 @@ export function useVersionCheck(): void {
         ),
       openSheets: () => getSheetCount(),
       mutationsInFlight: () => latest.current.queryClient.isMutating(),
+      lastInputAt: () => lastInputAt,
       prompt(reload) {
         const { toast: t, i18n: tr } = latest.current;
         t.show(tr.t('app.update.title'), {
@@ -78,6 +83,10 @@ export function useVersionCheck(): void {
       reload: (reason) => reloadApp(reason, running),
     });
 
+    let lastInputAt = 0;
+    const onInput = () => {
+      lastInputAt = Date.now();
+    };
     const check = () => void versions.check();
     const onVisibility = () => versions.visibilityChanged();
 
@@ -86,8 +95,12 @@ export function useVersionCheck(): void {
     const handle = setInterval(check, POLL_MS);
     window.addEventListener('focus', check);
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pointerdown', onInput, { capture: true, passive: true });
+    window.addEventListener('keydown', onInput, { capture: true, passive: true });
 
     return () => {
+      window.removeEventListener('pointerdown', onInput, { capture: true });
+      window.removeEventListener('keydown', onInput, { capture: true });
       clearTimeout(timer);
       clearInterval(handle);
       window.removeEventListener('focus', check);

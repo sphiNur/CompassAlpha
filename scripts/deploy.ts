@@ -1240,6 +1240,21 @@ if (ROLLBACK && !DRY) {
   deepSmokeCanWalk = hasIds === 'yes';
 }
 
+// The same for the second interface (roadmap P2-03): a release from before
+// its frame has nothing for that walk to open.
+let renderSmokeEnv: NodeJS.ProcessEnv = process.env;
+if (ROLLBACK && !DRY) {
+  const hasFrame = ssh(
+    `test -f ${APP_DIR}/apps/web/src/next/app/Frame.tsx && echo yes || echo no`,
+  ).trim();
+  if (hasFrame !== 'yes') {
+    console.log(
+      '  \x1b[33m⚠ restored release predates the second interface — its walk is left out\x1b[0m',
+    );
+    renderSmokeEnv = { ...process.env, COMPASS_SMOKE_NO_NEXT_SHELL: '1' };
+  }
+}
+
 step('6. server-side smoke');
 const sm = spawnSync('bun', ['run', join(__dirname, 'smoke.ts')], {
   stdio: 'inherit',
@@ -1254,6 +1269,7 @@ if (sm.status !== 0) {
 step('7. browser smoke (shallow: render check)');
 const bsm = spawnSync('node', ['--experimental-strip-types', join(__dirname, 'browser-smoke.ts')], {
   stdio: 'inherit',
+  env: renderSmokeEnv,
   timeout: LIMIT.smoke,
 });
 if (bsm.status !== 0) {

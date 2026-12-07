@@ -16,6 +16,7 @@ export * from './schemas/report';
 export * from './money';
 export * from './businessDate';
 export * from './uiVariant';
+export * from './startParam';
 export * from './quantity';
 export * from './schemas/attendance';
 export * from './schemas/upload';

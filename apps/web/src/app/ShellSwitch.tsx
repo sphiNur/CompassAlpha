@@ -26,6 +26,7 @@ import { useAuthStore } from '../stores/authStore';
 import {
   flipTiming,
   isClassicThisStart,
+  leaveNextAddress,
   subscribeClassicThisStart,
   takeShellChangeIsMine,
   wantedVariant,
@@ -37,6 +38,7 @@ const NextShell = lazy(() =>
     (m) => ({ default: m.NextShell }),
     (err: unknown) => {
       reportFallback(err, 'load');
+      leaveNextAddress();
       return { default: Shell };
     },
   ),
@@ -103,13 +105,19 @@ class NextShellBoundary extends Component<{ children: ReactNode }, { failed: boo
   }
 
   override render(): ReactNode {
-    return this.state.failed ? <Shell /> : this.props.children;
+    if (!this.state.failed) return this.props.children;
+    leaveNextAddress();
+    return <Shell />;
   }
 }
 
 export function ShellSwitch() {
   const shown = useShownVariant();
-  if (shown !== 'next') return <Shell />;
+  if (shown !== 'next') {
+    // Before Shell reads the address (P2-03).
+    leaveNextAddress();
+    return <Shell />;
+  }
   return (
     <NextShellBoundary>
       <Suspense fallback={<LoadingState className="h-full" />}>
