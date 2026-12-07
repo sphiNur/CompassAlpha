@@ -115,7 +115,12 @@ export function leaveNextAddress(): void {
   const { pathname, hash } = window.location;
   if (pathname !== NEXT_BASE && !pathname.startsWith(`${NEXT_BASE}/`)) return;
   try {
-    window.history.replaceState(window.history.state, '', `/${hash}`);
+    // History's own method, not the one on `window.history`: the new
+    // interface's router wraps that one to tell its screens of every
+    // change, and this runs while the present interface is being drawn.
+    // A screen of the new one, still there for that moment, was told to
+    // draw again in the middle of it (found by the night story, P2-06).
+    History.prototype.replaceState.call(window.history, window.history.state, '', `/${hash}`);
   } catch {
     /* an address we cannot change: the tab it names is opened at worst */
   }

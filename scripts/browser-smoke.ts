@@ -355,7 +355,7 @@ async function walkNext(context: BrowserContext, persona: SmokePersona): Promise
     await todayItem.click();
     let listed = '';
     try {
-      await page.waitForSelector(tid('next-today'), { timeout: 5_000 });
+      await page.waitForSelector(tid('next-today'), { timeout: 15_000 });
       listed = (await page.locator(tid('next-today')).getAttribute('data-count')) ?? '';
     } catch {
       /* recorded below */
@@ -377,14 +377,20 @@ async function walkNext(context: BrowserContext, persona: SmokePersona): Promise
     /* recorded below */
   }
   record(say('a reload opens the same screen'), back, `${me} → ${pathname()}`);
+  // The screen is drawn once its part of the app has arrived: wait for it
+  // (against the live address that is later than the frame).
+  const appears = (testId: string) =>
+    page
+      .waitForSelector(tid(testId), { timeout: 15_000 })
+      .then(() => true)
+      .catch(() => false);
   record(
     say('Me has the languages and light or dark'),
-    (await page.locator(tid('next-me-language')).count()) === 1 &&
-      (await page.locator(tid('next-me-look')).count()) === 1,
+    (await appears('next-me-language')) && (await appears('next-me-look')),
   );
   record(
     say('the way back to the present interface is on the screen'),
-    (await page.locator(tid('next-back-to-classic')).count()) === 1,
+    await appears('next-back-to-classic'),
   );
 
   record(say('zero JS errors'), errors.length === 0, errors.slice(0, 3).join(' | '));

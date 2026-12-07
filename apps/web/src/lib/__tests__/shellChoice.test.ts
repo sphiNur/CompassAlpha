@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
 import {
-  START_GRACE_MS,
   flipTiming,
   isClassicThisStart,
+  leaveNextAddress,
   resetShellChoiceForTest,
   shellChangeIsMine,
   showClassicThisStart,
+  START_GRACE_MS,
   subscribeClassicThisStart,
   takeShellChangeIsMine,
   wantedVariant,
@@ -98,5 +99,65 @@ describe('what the person did on this device', () => {
     stop();
     showClassicThisStart();
     expect(told).toBe(1);
+  });
+});
+
+describe('leaveNextAddress', () => {
+  /** A window whose `history.replaceState` is wrapped, the way the new interface's router wraps it. */
+  function fakeWindow(pathname: string, hash = '') {
+    const told: string[] = [];
+    const location = { pathname, hash };
+    class FakeHistory {
+      state = { kept: true };
+      replaceState(_state: unknown, _title: string, url: string): void {
+        const [path, rest] = url.split('#');
+        location.pathname = path!;
+        location.hash = rest === undefined ? '' : `#${rest}`;
+      }
+    }
+    const history = new FakeHistory();
+    const own = history.replaceState.bind(history);
+    history.replaceState = (state, title, url) => {
+      own(state, title, url);
+      told.push(url);
+    };
+    const g = globalThis as Record<string, unknown>;
+    const before = { window: g.window, History: g.History };
+    g.window = { location, history };
+    g.History = FakeHistory;
+    return {
+      location,
+      told,
+      restore: () => {
+        g.window = before.window;
+        g.History = before.History;
+      },
+    };
+  }
+
+  it('resets an address of the new interface, keeps Telegram’s data, and tells no router', () => {
+    const w = fakeWindow('/n/s/3f2b8c1e-9a4d-4e7f-b6a5-0c1d2e3f4a5b/order', '#tgWebAppData=x');
+    try {
+      leaveNextAddress();
+      expect(w.location.pathname).toBe('/');
+      expect(w.location.hash).toBe('#tgWebAppData=x');
+      // Called while the present interface is being drawn: a screen of
+      // the new one must not be told to draw again in the middle of it.
+      expect(w.told).toEqual([]);
+    } finally {
+      w.restore();
+    }
+  });
+
+  it('leaves any other address alone', () => {
+    for (const path of ['/', '/order', '/nothing', '/next']) {
+      const w = fakeWindow(path);
+      try {
+        leaveNextAddress();
+        expect(w.location.pathname).toBe(path);
+      } finally {
+        w.restore();
+      }
+    }
   });
 });

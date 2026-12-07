@@ -2,7 +2,9 @@
  * Seed for local development. Idempotent: re-running won't duplicate.
  *
  * Creates:
- *   - the organisation with slug `default`
+ *   - the organisation with slug `default` (or `SEED_ORG_SLUG`, named
+ *     `SEED_ORG_NAME`: the end-to-end story seeds an organisation of its
+ *     own for each night it tells)
  *   - permissions catalog (full PERMISSIONS list)
  *   - 6 built-in roles (BUILTIN_ROLES: super_admin, admin, manager,
  *     purchaser, cashier, staff)
@@ -44,8 +46,19 @@ function refuseOnProduction(): void {
   process.exit(2);
 }
 
+/** The organisation to seed: `default`, or the one the environment names. */
+function seedTarget(): { slug: string; name: string } {
+  const slug = process.env.SEED_ORG_SLUG?.trim() || 'default';
+  if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) {
+    console.error(`[seed] SEED_ORG_SLUG "${slug}" is not a slug (a-z, 0-9, -).`);
+    process.exit(2);
+  }
+  return { slug, name: process.env.SEED_ORG_NAME?.trim() || 'Eden' };
+}
+
 async function main() {
   refuseOnProduction();
+  const target = seedTarget();
   const db = getDb(undefined, { system: 'maintenance' });
   console.log('[seed] Permissions catalog...');
   await db
@@ -53,12 +66,12 @@ async function main() {
     .values(PERMISSIONS.map((p) => ({ key: p.key, description: p.description })))
     .onConflictDoNothing();
 
-  console.log('[seed] Default organization...');
+  console.log(`[seed] Organization "${target.slug}"...`);
   const [org] = await db
     .insert(s.organizations)
     .values({
-      slug: 'default',
-      name: 'Eden',
+      slug: target.slug,
+      name: target.name,
       localeDefault: 'en',
       timezone: 'Asia/Tashkent',
       workflow: DEFAULT_ORG_WORKFLOW,
@@ -68,8 +81,8 @@ async function main() {
 
   const orgRow =
     org ??
-    (await db.query.organizations.findFirst({ where: (x, { eq }) => eq(x.slug, 'default') }));
-  if (!orgRow) throw new Error('failed to find or create default org');
+    (await db.query.organizations.findFirst({ where: (x, { eq }) => eq(x.slug, target.slug) }));
+  if (!orgRow) throw new Error(`failed to find or create the organization "${target.slug}"`);
   const orgId = orgRow.id;
   await provisionSubscription(db, orgId, { planCode: 'legacy', status: 'active' });
 
