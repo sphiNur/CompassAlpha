@@ -252,6 +252,38 @@ describe('describeAuditRow', () => {
     }
   });
 
+  // P2-02 (2026-12): which interface a store's people, or a person, are shown.
+  test('a change of interface says for whom and which way', () => {
+    const labels = {
+      memberName: 'Aziz',
+      roleName: null,
+      storeName: 'Seoul',
+      toStoreName: null,
+      targetName: null,
+      targetNames: null,
+    };
+    const say = (action: string, inputs: Record<string, unknown>) =>
+      describeAuditRow({ action, inputs, actor, labels }, loc);
+    expect(say('admin.store.setUi', { variant: 'next' })).toMatchObject({
+      key: 'ops.audit.s.uiStoreNext',
+      category: 'stores',
+      params: { store: 'Seoul' },
+    });
+    expect(say('admin.store.setUi', { variant: null }).key).toBe('ops.audit.s.uiStoreClassic');
+    expect(say('admin.member.setUi', { variant: 'next' })).toMatchObject({
+      key: 'ops.audit.s.uiMemberNext',
+      params: { member: 'Aziz' },
+    });
+    expect(say('admin.member.setUi', { variant: 'classic' }).key).toBe(
+      'ops.audit.s.uiMemberClassic',
+    );
+    expect(say('admin.member.setUi', { variant: null }).key).toBe('ops.audit.s.uiMemberUnset');
+    // The person went back on their own: the actor is the person.
+    expect(say('admin.member.setUi', { variant: 'classic', self: true }).key).toBe(
+      'ops.audit.s.uiSelfClassic',
+    );
+  });
+
   test('rows from an older server (no labels) still render', () => {
     const s = describeAuditRow({ action: 'admin.store.update', inputs: {}, actor }, loc);
     expect(s).toMatchObject({ key: 'ops.audit.s.storeUpdate', params: { store: '?' } });

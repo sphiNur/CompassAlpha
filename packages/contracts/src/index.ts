@@ -1,6 +1,7 @@
 export * from './schemas/common';
 export * from './schemas/roles';
 export * from './schemas/faceEnroll';
+export * from './schemas/uiVariant';
 export * from './schemas/auth';
 export * from './schemas/catalog';
 export * from './schemas/order';
@@ -14,6 +15,7 @@ export * from './schemas/inventory';
 export * from './schemas/report';
 export * from './money';
 export * from './businessDate';
+export * from './uiVariant';
 export * from './quantity';
 export * from './schemas/attendance';
 export * from './schemas/upload';

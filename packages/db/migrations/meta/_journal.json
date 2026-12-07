@@ -533,6 +533,13 @@
       "when": 1792540000023,
       "tag": "0075_store_business_day",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1792540000024,
+      "tag": "0076_ui_variant",
+      "breakpoints": true
     }
   ]
 }

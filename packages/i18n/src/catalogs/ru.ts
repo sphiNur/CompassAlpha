@@ -132,6 +132,21 @@ export const ru = {
   'nav.badge.inside': '{label}, внутри есть что сделать',
   'admin.store.createHint':
     'Роль по умолчанию и остальные настройки можно задать после создания магазина — откройте его из списка и перейдите на вкладку «Настройки».',
+  // P2-02 (2026-12): who is shown the second interface.
+  'admin.ui.storeNext': 'Новый вид приложения',
+  'admin.ui.storeNextHint':
+    'Для тех, кто работает в этом магазине. Закупщикам и администраторам он включается по одному.',
+  'admin.ui.confirmStore': 'Показать новый вид всем в магазине «{name}»?',
+  'admin.ui.confirmStoreBody':
+    'Они увидят его, когда в следующий раз откроют приложение. Каждый может сам вернуться к прежнему виду.',
+  'admin.ui.turnOn': 'Включить',
+  'admin.ui.memberLabel': 'Вид приложения',
+  'admin.ui.memberHint':
+    'Если ничего не выбрано, сотрудники магазина видят то же, что их магазин, а закупщики и администраторы — прежний вид.',
+  'admin.ui.optionUnset': 'Не выбрано',
+  'admin.ui.optionNext': 'Новый вид',
+  'admin.ui.optionClassic': 'Прежний вид',
+  'admin.ui.saved': 'Сохранено. Изменится при следующем открытии приложения.',
   'admin.store.readOnlyBody':
     'Вы не администрируете этот магазин. Настройки видны, но изменить их из вашей учётной записи нельзя.',
   'admin.clone.title': 'Клонировать роли в магазин',
@@ -695,6 +710,11 @@ export const ru = {
     'У вашей роли нет доступа к заказам, проверке, закупкам и другим разделам. Если нужно, обратитесь к администратору.',
   'shell.offline.title': 'Нет соединения',
   'shell.offline.showDetails': 'Что работает',
+  // P2-02 (2026-12): the second interface, built beside the present one.
+  'next.placeholder.title': 'Новый вид ещё не готов',
+  'next.placeholder.body':
+    'Он ещё в работе, и делать здесь пока нечего. Вернитесь к прежнему виду, чтобы работать.',
+  'next.backToClassic': 'Вернуться к прежнему виду',
   'shell.pageNotLoaded.title': 'Эта страница ещё не загружена',
   'shell.pageNotLoaded.body':
     'Для неё нужна сеть. Она откроется сама, когда появится связь, или нажмите «Повторить».',
@@ -2425,6 +2445,12 @@ export const ru = {
   'ops.audit.s.storeCreate': '{actor}: создан магазин {store}',
   'ops.audit.s.storeUpdate': '{actor}: изменён магазин {store}',
   'ops.audit.s.storeArchive': '{actor}: архивирован магазин {store}',
+  'ops.audit.s.uiStoreNext': '{actor}: в магазине «{store}» включён новый вид',
+  'ops.audit.s.uiStoreClassic': '{actor}: магазин «{store}» возвращён к прежнему виду',
+  'ops.audit.s.uiMemberNext': '{actor}: участнику {member} включён новый вид',
+  'ops.audit.s.uiMemberClassic': '{actor}: участнику {member} назначен прежний вид',
+  'ops.audit.s.uiMemberUnset': '{actor}: у участника {member} выбор вида сброшен',
+  'ops.audit.s.uiSelfClassic': '{actor}: возврат к прежнему виду',
   'ops.audit.s.storeCloneRoles': '{actor}: роли скопированы в магазин «{store}»',
   'ops.audit.s.catalogCreate': '{actor}: создано «{name}»',
   'ops.audit.s.catalogImport':
