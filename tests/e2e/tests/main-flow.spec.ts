@@ -35,8 +35,18 @@ test.afterAll(async () => {
 const tab = (name: string): Locator => page.getByTestId(`nav-${name}`);
 const mainButton = (): Locator => page.getByTestId('page-main-button');
 const main = (): Locator => page.getByRole('main');
-// The page's first line: the store it works in, and the day.
-const storeLine = (): Locator => main().locator('[data-testid="page-store-line"]:visible').first();
+// The store the page works in, and the day: on the page's first line.
+const storeLine = (): Locator =>
+  page.getByTestId('shell-header').locator('[data-testid="page-store-line"]:visible').first();
+/** How far the middle of the store line is from the middle of the Settings button, in px. */
+const storeLineOffLine = async (): Promise<number> => {
+  const [line, button] = await Promise.all([
+    storeLine().boundingBox(),
+    page.getByTestId('open-settings').boundingBox(),
+  ]);
+  if (!line || !button) return Number.POSITIVE_INFINITY;
+  return Math.abs(line.y + line.height / 2 - (button.y + button.height / 2));
+};
 // The innermost matching list item: an approval card is itself an item of
 // the order list (A11Y-14), with the product rows nested inside it.
 // Rows of the review card's 原提交订单 list (a read-only copy of the
@@ -489,6 +499,9 @@ test('finish the run and find it in history', async () => {
 test('close the day', async () => {
   await openTab(page, 'settlement');
   await expect(storeLine()).toContainText('Central Kitchen');
+  // One line: the store beside the Settings button, not under it.
+  expect(await storeLineOffLine()).toBeLessThan(4);
+  await expect(page.locator('[data-testid="page-store-line"]')).toHaveCount(1);
   await evidence('daily-close-empty');
   await page.getByRole('textbox', { name: 'Invoiced cash revenue' }).fill('500000');
   await page.getByRole('textbox', { name: 'Online / transfer revenue' }).fill('250000');

@@ -24,6 +24,7 @@ import {
 } from 'playwright';
 import { lookup } from 'node:dns/promises';
 import type { RouterOutputs } from '../../apps/api/src/trpc/outputs.ts';
+import { BUILTIN_ROLES } from '../../packages/db/src/seed-data.ts';
 
 /** COMPASS_BASE without a trailing slash; exits 2 when it is not set. */
 export function smokeBase(): string {
@@ -39,10 +40,16 @@ export function smokeBase(): string {
 
 export const HEADLESS = process.env.HEADLESS !== '0';
 
-/** `data-testid` is the stable contract. The English aria-label fallback
- *  keeps the smokes passing against the previous production bundle. */
-export const PRIMARY_NAV_SELECTOR =
-  ':is([data-testid="primary-nav"], nav[aria-label="Main sections"])';
+/**
+ * The smokes find things by `data-testid` (or by role and structure where
+ * the page has no id to give), never by the words on the screen: a change
+ * of copy, of language or of the bar's items is not a failed deploy
+ * (roadmap P2-01, 2026-12).
+ */
+export const PRIMARY_NAV_SELECTOR = '[data-testid="primary-nav"]';
+
+/** One element by its test id. */
+export const tid = (id: string): string => `[data-testid="${id}"]`;
 
 /**
  * Opens a bottom-nav tab by its key (`data-testid="nav-<key>"`). With more
@@ -143,11 +150,17 @@ export async function launchSmoke(
 // The fake sign-in
 // ---------------------------------------------------------------------------
 
+/**
+ * The language the smokes run in. Nothing they check depends on it: run
+ * them with SMOKE_LOCALE=ru (uz, zh) to see that for yourself.
+ */
+const LOCALE = (process.env.SMOKE_LOCALE ?? 'en') as 'en' | 'zh' | 'ru' | 'uz';
+
 export const fakeUser = {
   id: 123456789,
   first_name: 'Smoke',
   username: 'smoke',
-  language_code: 'en',
+  language_code: LOCALE,
 };
 
 const PERMISSIONS = [
@@ -168,14 +181,16 @@ const PERMISSIONS = [
   'system.logs.view',
 ];
 
+type Session = RouterOutputs['auth']['me'];
+
 /** A super admin of one store, as auth.telegramLogin and auth.me return it. */
-export const fakeSession = {
+export const fakeSession: Session = {
   user: {
     id: 'u-smoke',
     displayName: 'Smoke',
     displayNameLocked: true,
     avatarUrl: null,
-    locale: 'en',
+    locale: LOCALE,
     secondaryLocale: null,
     tgUsername: 'smoke',
   },
@@ -223,7 +238,37 @@ export const fakeSession = {
   adminStoreIds: ['store-1'],
   inactiveAdminStoreIds: [],
   needsOnboarding: false,
-} satisfies RouterOutputs['auth']['me'];
+};
+
+/**
+ * Who a smoke signs in as. Before 2026-12 only the super admin was walked,
+ * so what staff, a store manager and a purchaser see was never opened
+ * before a deploy went live (review: tests, item 1).
+ */
+export const SMOKE_PERSONAS = ['super', 'manager', 'staff', 'purchaser'] as const;
+export type SmokePersona = (typeof SMOKE_PERSONAS)[number];
+
+/**
+ * The session of one persona: the super admin above, or a manager, a staff
+ * member or a purchaser of the one store, with what their built-in role
+ * grants (packages/db/src/seed-data.ts). Everyone belongs to a store: a
+ * member of none gets the "no store yet" page and nothing else.
+ */
+export function smokeSession(persona: SmokePersona): Session {
+  if (persona === 'super') return fakeSession;
+  const role = BUILTIN_ROLES.find((r) => r.slug === persona);
+  if (!role) throw new Error(`no built-in role "${persona}"`);
+  const permissions = [...role.permissions];
+  return {
+    ...fakeSession,
+    permissions,
+    roleSlugs: [persona],
+    myMaxRank: role.rank,
+    storePermissions: { 'store-1': permissions },
+    storeRanks: { 'store-1': role.rank },
+    adminStoreIds: persona === 'manager' ? ['store-1'] : [],
+  };
+}
 
 export const fakeTokens = {
   accessToken: 'smoke-access-token',
@@ -426,8 +471,11 @@ export async function blockRealtime(context: BrowserContext): Promise<void> {
   await context.route('**/ws*', (route) => route.abort('connectionrefused'));
 }
 
-/** Sign-in by Telegram, answered with fakeSession, and the nav badges. */
-export async function stubSignIn(context: BrowserContext): Promise<void> {
+/** Sign-in by Telegram, answered with the session given, and the nav badges. */
+export async function stubSignIn(
+  context: BrowserContext,
+  session: Session = fakeSession,
+): Promise<void> {
   await stubTrpc(context, 'auth.loginModes', {
     environment: { nodeEnv: 'test', releaseChannel: 'development', localRequest: true },
     telegram: { available: true, hasBotToken: true, requiresInitData: true },
@@ -438,12 +486,12 @@ export async function stubSignIn(context: BrowserContext): Promise<void> {
       reason: 'auth.errors.nonTelegramLoginDisabled',
     },
   });
-  await stubTrpc(context, 'auth.telegramLogin', { tokens: fakeTokens, session: fakeSession });
+  await stubTrpc(context, 'auth.telegramLogin', { tokens: fakeTokens, session });
   // Review MWD-14: the app keeps its tokens in memory, so a reload (or a
   // second visit in one context) renews the session from the refresh
   // cookie before its first call.
-  await stubTrpc(context, 'auth.refresh', { tokens: fakeTokens, session: fakeSession });
-  await stubTrpc(context, 'auth.me', fakeSession);
+  await stubTrpc(context, 'auth.refresh', { tokens: fakeTokens, session });
+  await stubTrpc(context, 'auth.me', session);
   // nav.counts (#177): the bottom-nav badges. S2 (2026-11-13): no order
   // waiting for review, so the walks start on Order, not on Review.
   await stubTrpc(context, 'nav.counts', {
@@ -548,6 +596,11 @@ export async function stubAppReads(context: BrowserContext): Promise<void> {
     },
   ]);
   await stubTrpc(context, 'settlement.recent', []);
+  // The Sales page (store staff see it; a role with the daily close does
+  // not): no dishes, nothing sold today.
+  await stubTrpc(context, 'dishes.list', { dishes: [], ingredients: [] });
+  await stubTrpc(context, 'sales.list', []);
+  await stubTrpc(context, 'sales.summary', { servings: '0', revenue: null });
   await stubTrpc(context, 'system.health', {
     status: 'ok',
     db: true,

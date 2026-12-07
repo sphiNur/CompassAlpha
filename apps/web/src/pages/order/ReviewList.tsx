@@ -164,6 +164,7 @@ export function ReviewList({
                   return (
                     <li
                       key={r.skuId}
+                      data-testid={`review-line-${r.skuId}`}
                       className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[var(--c-divider)] px-4 py-2 first:border-t-0"
                     >
                       {/* Walkthrough F4 (2026-11-05): a line taken to 0 dimmed
@@ -210,6 +211,7 @@ export function ReviewList({
                 return (
                   <li
                     key={r.skuId}
+                    data-testid={`review-line-${r.skuId}`}
                     data-change={ch?.kind}
                     className="flex items-start justify-between gap-3 border-t border-[var(--c-divider)] px-4 py-2.5 first:border-t-0"
                   >

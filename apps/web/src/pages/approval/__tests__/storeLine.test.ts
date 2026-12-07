@@ -14,9 +14,7 @@ const page = readFileSync(
 
 describe('the store line of the Approval page', () => {
   test('is rendered for a queue of one store, and not otherwise', () => {
-    expect(page).toMatch(
-      /\{storeScoped \? \(\s*<div[^>]*data-testid="approval-store-line"[^>]*>\s*<PageStoreLine \/>\s*<\/div>\s*\) : null\}/,
-    );
+    expect(page).toContain('{storeScoped ? <PageStoreLine /> : null}');
   });
 
   test('is the only store line on the page', () => {

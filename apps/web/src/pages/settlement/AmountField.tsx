@@ -16,10 +16,13 @@ export function AmountField({
   revealError,
   onLeave,
   onChange,
+  testId,
 }: {
   label: string;
   value: string;
   signed?: boolean;
+  /** For the smokes and tests, which do not read the label. */
+  testId?: string;
   /**
    * Review CONF-21: whether a problem may show yet. Like the expense and
    * wage lines (DX-VIS-15), once the field was left or a save was tried;
@@ -54,6 +57,7 @@ export function AmountField({
         placeholder="0"
         // The field's error covers "not a number" too; one message, not two.
         formatError="none"
+        data-testid={testId}
         onChange={(event) => onChange(event.target.value)}
         onBlur={onLeave}
       />

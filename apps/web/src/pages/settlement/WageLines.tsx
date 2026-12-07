@@ -215,7 +215,7 @@ export function WageLines({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" data-testid="settlement-wages">
       <DetailListHeader
         title={i18n.t('settlement.wages.title')}
         summary={i18n.t('settlement.wages.totals', {
@@ -233,7 +233,13 @@ export function WageLines({
           >
             {i18n.t('settlement.wages.fromAttendance')}
           </Button>
-          <Button size="sm" variant="secondary" disabled={historical || atLimit} onClick={add}>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={historical || atLimit}
+            data-testid="settlement-add-wage"
+            onClick={add}
+          >
             {i18n.t('settlement.wages.add')}
           </Button>
         </div>

@@ -81,16 +81,18 @@ export function BatchReceipt({
   const rejected = otherRejectedBatch(batches, batch.id);
   return (
     <div className="flex flex-col pb-4">
-      {/* min-h-12 py-1 (RE-VIS-3 / R2-VIS-2, 2026-10-31): the strip is
-          taller than the back button's 44px tap area plus its 1px border.
-          In the default 30px strip the area stuck out of the top edge,
-          under the header. The store went to Shell's top strip on
-          2026-07-30 and off the screen with it on 2026-11-15; it is back
-          here, before the day, as on the order being filled in. */}
-      <StickyPageBar direction="col" className={onBack ? 'py-1' : undefined}>
-        <PageStoreLine date={orderDate} />
-        {onBack ? (
-          // Review ORD-22 (2026-11): the kit's Button, not a hand-made link (UI-16).
+      {/* The store went to Shell's top strip on 2026-07-30 and off the
+          screen with it on 2026-11-15; it is back before the day, as on the
+          order being filled in: on the page's first line, beside the
+          Settings button (2026-12-07; until then in the strip below). */}
+      <PageStoreLine date={orderDate} />
+      {/* py-1 (RE-VIS-3 / R2-VIS-2, 2026-10-31): the strip is taller than
+          the back button's 44px tap area plus its 1px border. In the
+          default 30px strip the area stuck out of the top edge, under the
+          header. No strip without the button: it would be an empty band. */}
+      {onBack ? (
+        <StickyPageBar direction="col" className="py-1">
+          {/* Review ORD-22 (2026-11): the kit's Button, not a hand-made link (UI-16). */}
           <Button
             size="sm"
             variant="ghost"
@@ -99,8 +101,8 @@ export function BatchReceipt({
           >
             <span aria-hidden>‹</span> {i18n.t('order.batches.backToCurrent')}
           </Button>
-        ) : null}
-      </StickyPageBar>
+        </StickyPageBar>
+      ) : null}
       {staleWarning}
 
       <div className="flex flex-col gap-3 px-4 pt-3">

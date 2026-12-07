@@ -1356,10 +1356,12 @@ export function RunPage() {
           <DataState query={previewQuery}>
             {(p) =>
               p.sessions.length === 0 ? (
-                <EmptyState
-                  title={i18n.t('run.empty.noPlannable')}
-                  description={i18n.t('run.empty.noPlannableBody')}
-                />
+                <div data-testid="run-empty">
+                  <EmptyState
+                    title={i18n.t('run.empty.noPlannable')}
+                    description={i18n.t('run.empty.noPlannableBody')}
+                  />
+                </div>
               ) : (
                 <>
                   {/* 2026-10-21 CA-03: choose orders (grouped by date,

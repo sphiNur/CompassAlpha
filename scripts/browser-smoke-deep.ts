@@ -12,12 +12,17 @@
  * fake success responses, so we exercise UI flow without needing a real
  * server-state machine. A tRPC call nothing stubs fails the smoke.
  *
+ * Everything is found by `data-testid` (or by role and structure), never
+ * by the words on the screen, and the bar may hold any items: a change of
+ * copy or of navigation is not a failed deploy (roadmap P2-01, 2026-12).
+ * The only text read is the fixtures' own (a product, a store, a person).
+ *
  * What it asserts:
- *   - Order tab: the stubbed SKUs with their +/− controls; a + tap counts
- *     the item on the main action ("Submit order (1)"), which submits it
- *     in one tap; the optional "View order" sheet lists it.
- *   - Review tab: the submitted session card and the Pending / Approved /
- *     Rejected tabs.
+ *   - Order tab: the stubbed SKUs with their +/− controls; a + tap brings
+ *     up the main action, which submits the order in one tap; the optional
+ *     review sheet lists the item.
+ *   - Review tab: the submitted session card and the three views of the
+ *     filter.
  *   - Run tab: the empty state (no approved sessions are stubbed).
  *   - History tab: search and server-filter controls.
  *   - Close tab: the itemized daily close and its wage picker (filter by
@@ -47,16 +52,12 @@ import {
   stubSignIn,
   stubTelegramSdk,
   stubTrpc,
+  tid,
   type TrpcOutput,
 } from './lib/smokeHarness.ts';
 
 const BASE = smokeBase();
-// QtyControl's English accessible label was renamed from "Increment" to
-// "Increase" when its labels became localized. The test id is the durable
-// contract; the two labels keep this smoke compatible with both bundles
-// during a rolling deploy.
-const QTY_INCREMENT_SELECTOR =
-  ':is(button[data-testid="qty-increment"], button[aria-label="Increment"], button[aria-label="Increase"])';
+const QTY_INCREMENT_SELECTOR = 'button[data-testid="qty-increment"]';
 
 const FIXTURE_TIME = '2026-05-01T06:00:00.000Z';
 
@@ -157,23 +158,24 @@ const fakeStores: TrpcOutput<'catalog.stores'> = fakeSession.stores.map((st) => 
 const { record, finish } = createReport();
 
 /**
- * Waits until every pattern is on the page, for up to 8 s; the record()
- * after it reports what is there. A fixed pause after a tap read a page
- * that loads as its own chunk before it had drawn: right after a deploy
- * the edge cache is cold, and 6d26882f's first smoke failed so.
+ * Waits until every selector matches something, for up to 8 s, and says
+ * whether they all did. A fixed pause after a tap read a page that loads
+ * as its own chunk before it had drawn: right after a deploy the edge
+ * cache is cold, and 6d26882f's first smoke failed so.
  */
-async function waitForText(page: Page, patterns: RegExp[]): Promise<void> {
-  const sources = patterns.map((p) => ({ source: p.source, flags: p.flags }));
-  await page
-    .waitForFunction(
-      (list) => list.every((p) => new RegExp(p.source, p.flags).test(document.body.innerText)),
-      sources,
-      { timeout: 8_000 },
-    )
-    .catch(() => {
-      /* record() below captures the rendered text */
-    });
+async function waitForAll(page: Page, selectors: string[]): Promise<string[]> {
+  const missing: string[] = [];
+  for (const selector of selectors) {
+    await page
+      .waitForSelector(selector, { state: 'attached', timeout: 8_000 })
+      .catch(() => missing.push(selector));
+  }
+  return missing;
 }
+
+/** The dialog on screen (a sheet), and the buttons of its footer. */
+const DIALOG = '[role="dialog"]';
+const DIALOG_FOOTER_BUTTON = `${DIALOG} [data-sheet-footer] button`;
 
 async function run() {
   const { browser, context } = await launchSmoke({
@@ -370,20 +372,15 @@ async function run() {
     await page.waitForSelector(PRIMARY_NAV_SELECTOR, { timeout: 8_000 });
     record('Auth + Shell ready', true);
 
-    // ---- Bottom nav (owner 2026-11-17, 2026-11-23) ----
-    // The stubbed super admin sees six tabs and Admin. Receiving shares
-    // Orders' item and History shares Buying's (tabGroups.ts), so four
-    // items fit the bar (read by test id; each shows its short word,
-    // checked below) and More holds Admin alone.
+    // ---- Bottom nav ----
+    // Which items the bar holds and in what order is the app's business
+    // (tabGroups.ts, navLayout.ts and their unit tests). Here: it has
+    // items, each shows a word, and every page this walk needs can be
+    // reached (clickNavTab finds it in the bar, on a switch or under More).
     const barKeys = await page
       .locator(`${PRIMARY_NAV_SELECTOR} button`)
       .evaluateAll((els) => els.map((e) => (e.getAttribute('data-testid') ?? '').slice(4)));
-    record(
-      'BottomNav shows Orders / Review / Run / Close and More',
-      JSON.stringify(barKeys) === JSON.stringify(['order', 'approve', 'run', 'settlement', 'more']),
-      barKeys.join(' / '),
-    );
-    // 2026-12: every item shows its word under its icon.
+    record('BottomNav has its items', barKeys.length >= 2, barKeys.join(' / '));
     const barWords = await page
       .locator(`${PRIMARY_NAV_SELECTOR} button .app-nav-label`)
       .evaluateAll((els) =>
@@ -392,9 +389,9 @@ async function run() {
           .map((e) => (e.textContent ?? '').trim()),
       );
     record(
-      'BottomNav items show their words (Orders / Review / Run / Close / More)',
-      JSON.stringify(barWords) === JSON.stringify(['Orders', 'Review', 'Run', 'Close', 'More']),
-      barWords.join(' / '),
+      'every BottomNav item shows its word',
+      barWords.length === barKeys.length && barWords.every((w) => w.length > 0),
+      `${barWords.length} of ${barKeys.length}`,
     );
     await clickNavTab(page, 'order');
     // 2026-12: Settings opens from the button on the page's first line.
@@ -409,12 +406,12 @@ async function run() {
       .waitForSelector('[role="dialog"]', { state: 'detached', timeout: 5_000 })
       .catch(() => undefined);
     const switchKeys = await page
-      .locator('[data-testid="group-switch"] [data-testid^="group-"]')
+      .locator(`${tid('group-switch')} [data-testid^="group-"]`)
       .evaluateAll((els) => els.map((e) => (e.getAttribute('data-testid') ?? '').slice(6)));
     record(
-      'Orders switches between Order and Receiving',
-      JSON.stringify(switchKeys) === JSON.stringify(['order', 'confirm']),
-      switchKeys.join(' / '),
+      'the page of a shared bar item has its switch',
+      switchKeys.length === 0 || switchKeys.includes('order'),
+      switchKeys.join(' / ') || 'no shared item',
     );
 
     // ---- Order page interaction ----
@@ -431,6 +428,8 @@ async function run() {
     // contract (with older-English-bundle fallbacks above).
     const incButtons = await page.$$(QTY_INCREMENT_SELECTOR);
     record(`Order page has +/- controls (${incButtons.length})`, incButtons.length >= 3);
+    // Nothing chosen yet: no main action.
+    const mainBefore = await page.locator(tid('page-main-button')).count();
 
     // Tap + on the first SKU (Apple, step 0.5 → goes from 0 to 0.5).
     if (incButtons.length > 0) {
@@ -439,86 +438,51 @@ async function run() {
       record('Order page accepts a + tap (no JS error)', pageErrors.length === 0);
     }
 
-    // Review OPS-39: the count of chosen items rides the main action,
-    // "Submit order (N)" (O1): the in-page PageMainButton, or Telegram's
-    // MainButton in older builds. (The header pill this used to read is
-    // gone; its fallback, any digit in the page, could not fail.)
-    const reviewLabel = async () =>
-      page.evaluate(() => {
-        const w = window as unknown as {
-          Telegram?: { WebApp?: { MainButton?: { text?: string; isVisible?: boolean } } };
-        };
-        const native = w.Telegram?.WebApp?.MainButton;
-        if (native?.isVisible && native.text) return native.text;
-        // The main button's words are on it and are its accessible name
-        // (aria-label).
-        const name = (b: HTMLButtonElement) => b.getAttribute('aria-label') || b.textContent || '';
-        const own = [...document.querySelectorAll('button')].filter((b) =>
-          /Submit order/.test(name(b)),
-        );
-        const last = own.at(-1);
-        return last ? name(last) : '';
-      });
-    const countOf = (label: string) => Number(/Submit order\s*\((\d+)\)/.exec(label)?.[1] ?? 0);
-    let chosenLabel = await reviewLabel();
-    for (let i = 0; i < 10 && countOf(chosenLabel) === 0; i++) {
-      await page.waitForTimeout(300);
-      chosenLabel = await reviewLabel();
-    }
+    // Review OPS-39: choosing an item brings up the main action (the
+    // in-page PageMainButton; none while the order is empty).
+    const mainButton = page.locator(tid('page-main-button'));
+    const mainShown = await mainButton
+      .waitFor({ state: 'visible', timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
     record(
-      'Order page counts the item after a + tap (Submit order (N), N > 0)',
-      countOf(chosenLabel) > 0,
-      chosenLabel.replace(/\s+/g, ' ') || 'no Submit order action',
+      'Order page shows its main action once an item is chosen',
+      mainBefore === 0 && mainShown,
+      `before the tap: ${mainBefore}, after: ${mainShown ? 1 : 0}`,
     );
-    // 2026-12: the words are on the button, not only its accessible name.
+    // 2026-12: the words are on the button, and are its accessible name.
     const shownWords = (
       (await page
-        .locator('[data-testid="page-main-button-text"]')
+        .locator(tid('page-main-button-text'))
         .last()
         .textContent()
         .catch(() => '')) ?? ''
     ).trim();
+    const mainName = ((await mainButton.getAttribute('aria-label').catch(() => '')) ?? '').trim();
     record(
       'the main button shows its words',
-      shownWords.length > 0 && shownWords === chosenLabel.trim(),
-      shownWords || 'no words on the button',
+      shownWords.length > 0 && shownWords === mainName,
+      shownWords ? `${shownWords.length} characters` : 'no words on the button',
     );
 
     // ---- Approve tab ----
     // Submission flow (O1, 2026-11-13):
-    //   1. "View order" (optional) opens the review sheet; it is closed.
-    //   2. Main action "Submit order (N)" fires submit in one tap.
-    // The app now renders an in-DOM PageMainButton above the nav, while
-    // older builds used Telegram's native MainButton. Smoke supports both.
-    const clickMainAction = async (label: string): Promise<boolean> => {
-      const nativeClicked = await page.evaluate(() => {
-        const w = window as unknown as { __compassMainButtonClick?: () => boolean };
-        return typeof w.__compassMainButtonClick === 'function'
-          ? w.__compassMainButtonClick()
-          : false;
-      });
-      if (nativeClicked) return true;
-
-      // By accessible name: the button's aria-label, which is the words
-      // it shows.
-      const button = page.getByRole('button', { name: label }).last();
-      if ((await button.count()) === 0) return false;
-      await button.click();
-      return true;
-    };
-    const viewOrder = page.locator('button', { hasText: 'View order' }).last();
-    if ((await viewOrder.count()) > 0) await viewOrder.click();
-    await page.waitForTimeout(400);
-    const sheetText = await page.evaluate(() => {
-      const dlg = document.querySelector('[role="dialog"]');
-      return dlg?.textContent ?? '';
-    });
-    record('View order sheet opens with selected items', /Apple/.test(sheetText));
+    //   1. The review button (optional) opens the review sheet; it is closed.
+    //   2. The main action fires submit in one tap.
+    await page
+      .locator(tid('order-view'))
+      .click()
+      .catch(() => undefined);
+    const reviewLine = await page
+      .waitForSelector(`${DIALOG} ${tid('review-line-sku-apple')}`, { timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
+    record('the review sheet opens with the chosen item', reviewLine);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
-    await clickMainAction('Submit order');
+    await mainButton.click().catch(() => undefined);
     await page.waitForTimeout(700);
-    record('Order submitted after one MainButton click', mockSession?.status === 'submitted');
+    record('Order submitted after one tap on the main action', mockSession?.status === 'submitted');
 
     // Sheet should auto-close onSuccess. If not, the click below won't
     // resolve because the dialog overlay intercepts pointer events.
@@ -528,118 +492,86 @@ async function run() {
       await page.waitForTimeout(200);
     }
     await clickNavTab(page, 'approve');
-    await waitForText(page, [/Pending/]);
     // The list loads after the page (a skeleton first, 2026-11-15): wait
-    // for the card's Approve button before reading the page.
-    await page
-      .getByRole('button', { name: 'Approve', exact: true })
-      .first()
-      .waitFor({ timeout: 10_000 })
-      .catch(() => {});
-    const approveText = await page.evaluate(() => document.body.innerText);
-    // 2026-11-15: no top bar, so no store chip saying "Smoke Store"; the
-    // card is its submitter and its Approve button.
-    const approveButtons = await page.getByRole('button', { name: 'Approve', exact: true }).count();
+    // for the card and its Approve button.
+    const card = `[data-approval-id="sess-smoke"]`;
+    const cardMissing = await waitForAll(page, [card, `${card} ${tid('approval-approve')}`]);
+    const cardText = await page
+      .locator(card)
+      .innerText()
+      .catch(() => '');
     record(
       'ApprovalPage shows the submitted session card',
-      approveButtons > 0 && /Smoke/.test(approveText),
-      approveText.split('\n').slice(0, 5).join(' / '),
+      cardMissing.length === 0 && cardText.includes(fakeSession.user.displayName),
+      cardMissing.join(', ') || cardText.split('\n').slice(0, 3).join(' / '),
     );
     // 2026-11-15 (owner): the three views moved into the dock's filter
     // button; its sheet lists them.
-    await page.click('[data-testid="dock-filter"]');
-    await page.waitForSelector('[role="dialog"]');
-    const filterText = await page.locator('[role="dialog"]').innerText();
+    await page.click(tid('dock-filter'));
+    const viewsMissing = await waitForAll(
+      page,
+      ['pending', 'approved', 'rejected'].map((v) => `${DIALOG} ${tid(`dock-filter-option-${v}`)}`),
+    );
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
-    const missingTabs = ['Pending', 'Approved', 'Rejected'].filter((t) => !filterText.includes(t));
     record(
-      'ApprovalPage filter lists the views (Pending / Approved / Rejected)',
-      missingTabs.length === 0,
-      // Only on a failure: it used to print "tab labels missing" on a pass.
-      missingTabs.length > 0 ? `missing ${missingTabs.join(', ')}` : undefined,
+      'ApprovalPage filter lists its three views',
+      viewsMissing.length === 0,
+      viewsMissing.length > 0 ? `missing ${viewsMissing.join(', ')}` : undefined,
     );
 
     // ---- Run tab ----
     await clickNavTab(page, 'run');
-    const runLoaded = await page
-      .waitForFunction(
-        () =>
-          /No approved orders yet/.test(document.body.innerText) ||
-          /No active run/.test(document.body.innerText),
-        { timeout: 8_000 },
-      )
-      .then(() => true)
-      .catch(() => false);
-    const runText = await page.evaluate(() => document.body.innerText);
+    const runMissing = await waitForAll(page, [tid('run-empty')]);
     record(
-      'RunPage renders empty state when no approved sessions',
-      runLoaded && (/No approved orders yet/.test(runText) || /No active run/.test(runText)),
-      runText.split('\n').slice(0, 3).join(' / '),
+      'RunPage renders its empty state when no order is approved',
+      runMissing.length === 0,
+      runMissing.join(', ') || undefined,
     );
 
     // ---- History tab: server search/filter/pagination shell ----
     await clickNavTab(page, 'history');
-    await page
-      .waitForFunction(
-        () =>
-          document.querySelector('input[placeholder="Search purchases"]') !== null &&
-          /Filters/.test(document.body.innerText),
-        { timeout: 8_000 },
-      )
-      .catch(() => {
-        /* record() below captures the rendered text */
-      });
-    const historySearchCount = await page.locator('input[placeholder="Search purchases"]').count();
-    const historyText = await page.evaluate(() => document.body.innerText);
+    const historyMissing = await waitForAll(page, [tid('history-search'), tid('history-filters')]);
     record(
       'HistoryPage shows search and server-filter controls',
-      historySearchCount > 0 && /Filters/.test(historyText),
-      historyText.split('\n').slice(0, 8).join(' / '),
+      historyMissing.length === 0,
+      historyMissing.join(', ') || undefined,
     );
 
     // ---- Daily close tab ----
     await clickNavTab(page, 'settlement');
-    await page
-      .waitForFunction(
-        () =>
-          /Online \/ transfer revenue/.test(document.body.innerText) &&
-          /Cash on hand/.test(document.body.innerText) &&
-          /Operating expense details/.test(document.body.innerText) &&
-          /Wage details/.test(document.body.innerText),
-        { timeout: 8_000 },
-      )
-      .catch(() => {
-        /* record() below captures the rendered text */
-      });
-    const settlementText = await page.evaluate(() => document.body.innerText);
+    const closeMissing = await waitForAll(page, [
+      tid('settlement-online-revenue'),
+      tid('settlement-cash-on-hand'),
+      tid('settlement-expenses'),
+      tid('settlement-wages'),
+      tid('settlement-add-expense'),
+      tid('settlement-add-wage'),
+    ]);
     record(
       'SettlementPage shows itemized daily-close outflows',
-      /Online \/ transfer revenue/.test(settlementText) &&
-        /Cash on hand/.test(settlementText) &&
-        /Operating expense details/.test(settlementText) &&
-        /Wage details/.test(settlementText) &&
-        /\+ Add expense/.test(settlementText) &&
-        /\+ Add wage/.test(settlementText),
-      settlementText.split('\n').slice(0, 12).join(' / '),
+      closeMissing.length === 0,
+      closeMissing.join(', ') || undefined,
     );
 
     // S5 (2026-11-13): an expense template adds a line with its label as
     // the reason and qty × price as the amount.
     await page
-      .getByRole('group', { name: 'Add from a template' })
-      .getByRole('button', { name: 'Smoke Porter' })
+      .locator(tid('expense-template-tpl-porter'))
       .click()
       .catch(() => {
         /* record() below captures a missing shortcut */
       });
+    const expenseLine = page.locator(`${tid('settlement-expenses')} ${tid('detail-line')}`).first();
     const templateLine = {
-      amount: await page
-        .getByRole('textbox', { name: 'Expense 1 · Amount' })
+      amount: await expenseLine
+        .locator('input')
+        .first()
         .inputValue({ timeout: 5_000 })
         .catch(() => ''),
-      reason: await page
-        .getByRole('textbox', { name: 'Expense 1 · Reason for expense' })
+      reason: await expenseLine
+        .locator('textarea')
+        .first()
         .inputValue({ timeout: 5_000 })
         .catch(() => ''),
     };
@@ -654,11 +586,13 @@ async function run() {
     // write-back, which is intentionally an on-demand settlement.wageRoster
     // query rather than the admin employee directory.
     // Review CONF-11: the employees are the kit's picker rows (radios).
-    const addWage = page.locator('button', { hasText: '+ Add wage' }).last();
+    const addWage = page.locator(tid('settlement-add-wage'));
     await addWage.click();
-    const wagePicker = page.locator('[role="dialog"]');
-    const pickerLoaded = await wagePicker
-      .getByRole('radio', { name: /Wage Cashier/ })
+    const wagePicker = page.locator(DIALOG);
+    const cashier = wagePicker.locator(tid('wage-employee-mem-wage-cashier'));
+    const manager = wagePicker.locator(tid('wage-employee-mem-wage-manager'));
+    const wageLines = page.locator(`${tid('settlement-wages')} ${tid('detail-line')}`);
+    const pickerLoaded = await cashier
       .waitFor({ state: 'visible', timeout: 8_000 })
       .then(() => true)
       .catch(() => false);
@@ -672,20 +606,17 @@ async function run() {
       await wagePicker.waitFor({ state: 'detached', timeout: 5_000 }).catch(() => {
         /* record() below captures an unclosed picker */
       });
-      // Waited for: the picker leaves the page a moment before the list
-      // under it says it is empty again, and a count taken at once read
-      // the page between the two.
-      const emptyAgain = await page
-        .getByText('No wage entries recorded.')
+      // Waited for: the picker leaves the page a moment before the line
+      // under it is taken away again.
+      const emptyAgain = await wageLines
         .first()
-        .waitFor({ state: 'visible', timeout: 5_000 })
+        .waitFor({ state: 'detached', timeout: 5_000 })
         .then(() => true)
         .catch(() => false);
       record('Cancelling a new wage picker removes its blank detail', emptyAgain);
 
       await addWage.click();
-      pickerReady = await wagePicker
-        .getByRole('radio', { name: /Wage Cashier/ })
+      pickerReady = await cashier
         .waitFor({ state: 'visible', timeout: 8_000 })
         .then(() => true)
         .catch(() => false);
@@ -694,42 +625,41 @@ async function run() {
     }
 
     if (pickerReady) {
-      const roleFilter = wagePicker.locator('select');
+      const roleFilter = wagePicker.locator(tid('wage-role-filter'));
       await roleFilter.selectOption('role-manager');
-      const managerVisible = await wagePicker
-        .getByRole('radio', { name: /Wage Manager/ })
+      const managerVisible = await manager
         .waitFor({ state: 'visible', timeout: 5_000 })
         .then(() => true)
         .catch(() => false);
-      const cashierHidden = await wagePicker
-        .getByRole('radio', { name: /Wage Cashier/ })
+      const cashierHidden = await cashier
         .waitFor({ state: 'hidden', timeout: 5_000 })
         .then(() => true)
         .catch(() => false);
-      const roleFilteredText = await wagePicker.innerText();
       record(
         'Wage picker filters employees by responsibility',
-        managerVisible &&
-          cashierHidden &&
-          /Wage Manager/.test(roleFilteredText) &&
-          !/Wage Cashier/.test(roleFilteredText),
-        roleFilteredText.replace(/\s+/g, ' ').slice(0, 180),
+        managerVisible && cashierHidden,
+        `manager shown: ${managerVisible}, cashier hidden: ${cashierHidden}`,
       );
 
       await roleFilter.selectOption('role-cashier');
-      await wagePicker.getByRole('radio', { name: /Wage Cashier/ }).click();
+      await cashier.click();
       await wagePicker.waitFor({ state: 'detached', timeout: 5_000 }).catch(() => {
         /* the parent-row assertion below captures a failed close */
       });
-      const selectedWageText = await page.evaluate(() => document.body.innerText);
+      const wageLineText = await wageLines
+        .first()
+        .innerText({ timeout: 5_000 })
+        .catch(() => '');
       record(
         'Wage picker writes selected employee into wage detail',
-        /Wage Cashier/.test(selectedWageText) && (await wagePicker.count()) === 0,
-        selectedWageText.split('\n').slice(-12).join(' / '),
+        wageLineText.includes('Wage Cashier') && (await wagePicker.count()) === 0,
+        wageLineText.replace(/\s+/g, ' ').slice(0, 120),
       );
       // S4 (2026-11-13): and fills the amount with their daily wage.
-      const wageAmount = await page
-        .getByRole('textbox', { name: 'Wage 1 · Amount' })
+      const wageAmount = await wageLines
+        .first()
+        .locator('input')
+        .first()
         .inputValue({ timeout: 5_000 })
         .catch(() => '');
       record('Choosing an employee fills in their daily wage', wageAmount === '120000', wageAmount);
@@ -740,37 +670,31 @@ async function run() {
 
     // ---- Confirm tab ----
     // UX-07: leaving with unsaved settlement input asks in the app's own
-    // sheet (no longer Telegram's popup); "Discard" lets the tab change.
-    // Owner 2026-11-23: Receiving is inside Orders (tabGroups.ts), so the
-    // tap that leaves the daily close is on Orders, and Receiving is
-    // chosen on its switch once the question is answered. clickNavTab
-    // would wait for the switch while the question still covers it.
-    await page.click(`${PRIMARY_NAV_SELECTOR} [data-testid="nav-order"]`);
-    const leaveAsked = page.getByRole('dialog', { name: /daily-close changes/ });
-    const leavePrompted = await leaveAsked
+    // sheet (no longer Telegram's popup); its first button discards and
+    // lets the tab change. The tap that leaves the daily close is on
+    // another bar item; Receiving is then opened as usual.
+    const elsewhere = barKeys.find((key) => key !== 'settlement' && key !== 'more') ?? 'order';
+    await page.click(`${PRIMARY_NAV_SELECTOR} ${tid(`nav-${elsewhere}`)}`);
+    const leavePrompted = await page
+      .locator(DIALOG_FOOTER_BUTTON)
+      .first()
       .waitFor({ state: 'visible', timeout: 5_000 })
       .then(() => true)
       .catch(() => false);
     if (leavePrompted) {
-      await leaveAsked.getByRole('button', { name: 'Discard', exact: true }).click();
+      await page.locator(DIALOG_FOOTER_BUTTON).first().click();
+      await page
+        .locator(DIALOG)
+        .waitFor({ state: 'detached', timeout: 5_000 })
+        .catch(() => undefined);
     }
-    await page.click('[data-testid="group-confirm"]', { timeout: 15_000 });
-    await page
-      .waitForFunction(
-        () =>
-          /Nothing to receive/.test(document.body.innerText) ||
-          /No active delivery/.test(document.body.innerText),
-        { timeout: 8_000 },
-      )
-      .catch(() => {
-        /* record() below captures the rendered text */
-      });
-    const confirmText = await page.evaluate(() => document.body.innerText);
     record('Unsaved settlement prompts before changing tabs', leavePrompted);
+    await clickNavTab(page, 'confirm');
+    const confirmMissing = await waitForAll(page, [tid('confirm-wait-nothing')]);
     record(
       'ConfirmPage shows nothing-to-confirm empty state',
-      /Nothing to receive/.test(confirmText) || /No active delivery/.test(confirmText),
-      confirmText.split('\n').slice(0, 3).join(' / '),
+      confirmMissing.length === 0,
+      confirmMissing.join(', ') || undefined,
     );
 
     // ---- Admin tab ----
@@ -780,84 +704,36 @@ async function run() {
     // (Stores moved out), Operations. People management lives inside
     // Stores → <store> → Team.
     await clickNavTab(page, 'admin');
-    const adminHomeLoaded = await page
-      .waitForFunction(
-        () =>
-          /Workspace/.test(document.body.innerText) &&
-          /Stores/.test(document.body.innerText) &&
-          /Roles & Permissions/.test(document.body.innerText) &&
-          /Catalog/.test(document.body.innerText) &&
-          /Operations/.test(document.body.innerText),
-        { timeout: 8_000 },
-      )
-      .then(() => true)
-      .catch(() => false);
-    const adminText = await page.evaluate(() => document.body.innerText);
+    const sectionsMissing = await waitForAll(
+      page,
+      ['organization', 'stores', 'permissions', 'catalog', 'operations'].map((key) =>
+        tid(`admin-section-${key}`),
+      ),
+    );
     record(
       'AdminPage shows the 5 store-first top-level sections',
-      adminHomeLoaded &&
-        /Workspace/.test(adminText) &&
-        /Stores/.test(adminText) &&
-        /Roles & Permissions/.test(adminText) &&
-        /Catalog/.test(adminText) &&
-        /Operations/.test(adminText),
-      adminText.split('\n').slice(0, 12).join(' / '),
+      sectionsMissing.length === 0,
+      sectionsMissing.join(', ') || undefined,
     );
 
-    // Drill into Stores → expect at least one store tile (Smoke Store
-    // from the seed) and a member count chip. We resolve the Stores
-    // SectionRow specifically by location (it lives inside the home
-    // <ul>, not inside the BottomNav) to avoid ambiguity if any other
-    // element happens to contain the substring "Stores".
-    const storesBtn = page.locator('main button', { hasText: 'Stores' }).first();
-    await storesBtn.click();
-    const storeListLoaded = await page
-      .waitForFunction(() => /Smoke Store/.test(document.body.innerText), {
-        timeout: 8_000,
-      })
-      .then(() => true)
-      .catch(() => false);
-    const storesText = await page.evaluate(() => document.body.innerText);
-    record(
-      'Stores section lists at least Smoke Store',
-      storeListLoaded,
-      storesText.split('\n').slice(0, 12).join(' / '),
-    );
+    // Drill into Stores → the store of the session.
+    await page.click(tid('admin-section-stores'));
+    const storeListLoaded = (await waitForAll(page, [tid('admin-store-store-1')])).length === 0;
+    record('Stores section lists the store', storeListLoaded);
 
     if (storeListLoaded) {
-      // Drill into the Smoke Store tile.
-      const tileBtn = page.locator('main button', { hasText: 'Smoke Store' }).first();
-      await tileBtn.click();
-      await page
-        .waitForFunction(
-          () => /Team/.test(document.body.innerText) && /Settings/.test(document.body.innerText),
-          { timeout: 8_000 },
-        )
-        .catch(() => {
-          /* keep going; record() captures the result */
-        });
-      const storeDetailText = await page.evaluate(() => document.body.innerText);
-      record(
-        'Store detail shows Team / Settings tabs',
-        /Team/.test(storeDetailText) && /Settings/.test(storeDetailText),
-        storeDetailText.split('\n').slice(0, 8).join(' / '),
-      );
-
-      // M1.22: assert the new Inventory + Sales tabs render in the
-      // segmented control of store detail (M2.0a + M2.0c). We only
-      // check visibility — actually clicking the sub-tabs would
-      // change the persisted storeSub state which breaks the
-      // subsequent BackButton drill assumption that we're on the
-      // default Team sub-tab.
-      record(
-        'Store detail shows Inventory tab (M2.0a)',
-        /Inventory/.test(storeDetailText),
-        storeDetailText.includes('Inventory') ? 'visible' : 'missing',
+      await page.click(tid('admin-store-store-1'));
+      // M1.22: the store detail's four parts, Inventory (M2.0a) and Sales
+      // (M2.0c) among them. Only their presence: tapping one would change
+      // the persisted part, and the BackButton steps below assume Team.
+      const tabsMissing = await waitForAll(
+        page,
+        ['team', 'settings', 'inventory', 'sales'].map((key) => tid(`store-tab-${key}`)),
       );
       record(
-        'Store detail shows Sales tab (M2.0c)',
-        /Sales/.test(storeDetailText),
-        storeDetailText.includes('Sales') ? 'visible' : 'missing',
+        'Store detail shows its Team / Settings / Inventory / Sales parts',
+        tabsMissing.length === 0,
+        tabsMissing.join(', ') || undefined,
       );
 
       // Back to Admin home via two BackButton presses (store detail →
@@ -878,13 +754,11 @@ async function run() {
       await page.waitForTimeout(200);
       record('Telegram BackButton drills out of store detail', back1 && back2);
     } else {
-      // Skip the store-detail assertions but record that we tried, so
-      // the parent assertion's FAIL has the rendered text attached for
-      // diagnosis on the next iteration.
+      // Skip the store-detail assertions but record that we tried.
       record(
-        'Store detail shows Team / Settings tabs',
+        'Store detail shows its Team / Settings / Inventory / Sales parts',
         false,
-        'skipped — store list never rendered Smoke Store tile',
+        'skipped — the store list never showed the store',
       );
       record(
         'Telegram BackButton drills out of store detail',
@@ -900,30 +774,26 @@ async function run() {
       await page.waitForTimeout(200);
     }
 
-    // Drill into Operations → its home shows 3 sub-options.
-    await page.click('button:has-text("Operations")');
-    await waitForText(page, [/Live activity/i, /Order history/i]);
-    const opsHomeText = await page.evaluate(() => document.body.innerText);
+    // Drill into Operations → its home lists Live activity, Order history
+    // and Finance (M1.15).
+    await page.click(tid('admin-section-operations'));
+    const opsMissing = await waitForAll(
+      page,
+      ['activity', 'history', 'finance'].map((key) => tid(`admin-sub-${key}`)),
+    );
     record(
-      'Operations home lists Live activity / Order history',
-      /Live activity/i.test(opsHomeText) && /Order history/i.test(opsHomeText),
-      opsHomeText.split('\n').slice(0, 8).join(' / '),
+      'Operations home lists Live activity / Order history / Finance',
+      opsMissing.length === 0,
+      opsMissing.join(', ') || undefined,
     );
 
-    // Drill into Live activity → expect stat tiles ("PENDING APPROVALS").
-    await page.click('button:has-text("Live activity")');
-    await page
-      .waitForFunction(() => /pending approvals/i.test(document.body.innerText), {
-        timeout: 8_000,
-      })
-      .catch(() => {
-        /* fall through */
-      });
-    const activityText = await page.evaluate(() => document.body.innerText);
+    // Drill into Live activity → its stat tiles.
+    await page.click(tid('admin-sub-activity'));
+    const tilesMissing = await waitForAll(page, [tid('admin-tile-pending-approvals')]);
     record(
       'Live activity stat tiles render',
-      /pending approvals/i.test(activityText),
-      activityText.split('\n').slice(0, 8).join(' / '),
+      tilesMissing.length === 0,
+      tilesMissing.join(', ') || undefined,
     );
 
     // Back via the (stubbed) Telegram BackButton — should land on
@@ -939,17 +809,14 @@ async function run() {
     // Maintenance shows to a super_admin (the smoke user is one) only in a
     // build made with VITE_ENABLE_MAINTENANCE=1; production builds leave it
     // out, so the check runs where the entry is there.
-    const hasMaint = await page.evaluate(() => /Maintenance/.test(document.body.innerText));
-    if (hasMaint) {
-      await page.click('button:has-text("Maintenance")');
-      await page.waitForTimeout(300);
-      const maintText = await page.evaluate(() => document.body.innerText);
+    const maintenance = page.locator(tid('admin-sub-maintenance'));
+    if ((await maintenance.count()) > 0) {
+      await maintenance.click();
+      const maintMissing = await waitForAll(page, [tid('admin-maintenance')]);
       record(
         'Maintenance section visible',
-        /Reset today/i.test(maintText) ||
-          /Wipe the entire workspace/i.test(maintText) ||
-          /Super-admin only/.test(maintText),
-        maintText.split('\n').slice(0, 5).join(' / '),
+        maintMissing.length === 0,
+        maintMissing.join(', ') || undefined,
       );
     } else {
       record(
@@ -958,21 +825,6 @@ async function run() {
         'not in this build (VITE_ENABLE_MAINTENANCE is off)',
       );
     }
-
-    // M1.22: Finance row presence (M1.15) — verified from the
-    // opsHomeText snapshot captured earlier during the Operations
-    // drill. Doing a full drill into Finance + Dishes after the
-    // Maintenance check proved fragile in CI (BottomNav clicks
-    // sometimes landed the smoke on the auth-gate page, suggesting
-    // a session timing issue specific to long smoke runs). M2.0b
-    // (Dishes) was validated on its own deploy; skipping the deep
-    // drill here keeps the smoke green without losing coverage on
-    // the path that broke last week.
-    record(
-      'Finance row visible on Operations home (M1.15)',
-      /Finance/.test(opsHomeText),
-      /Finance/.test(opsHomeText) ? 'visible' : 'missing',
-    );
 
     // Final aggregate.
     record('zero pageerror events', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));

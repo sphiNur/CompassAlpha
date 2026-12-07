@@ -470,12 +470,9 @@ export function ApprovalPage() {
           name above it: its cards say which store each order is from. The
           line follows what the queue is filtered by, not the store picked
           for the rest of the app, so it stays true if the two come apart.
-          Each card carries its own date. */}
-      {storeScoped ? (
-        <div className="flex px-4 pt-2" data-testid="approval-store-line">
-          <PageStoreLine />
-        </div>
-      ) : null}
+          Each card carries its own date. On the page's first line, beside
+          the Settings button (PageStoreLine puts itself there). */}
+      {storeScoped ? <PageStoreLine /> : null}
 
       {!showsList ? (
         // Manager dragged of all stores mid-shift, or never assigned.

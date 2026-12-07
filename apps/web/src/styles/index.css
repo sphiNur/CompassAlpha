@@ -123,6 +123,44 @@
    content (--app-nav-reserve, plus --app-main-btn-h for what the page's
    main button adds above it). */
 @layer components {
+  /* The page's first line (app/shell/ShellHeader.tsx): the section's page
+     switch, the store and the day the page works on, and the Settings
+     button. 2026-12-07: one line. `.app-lead` holds the switch and the
+     store line (components/PageStoreLine.tsx draws itself into it); it
+     wraps, so a store line that does not fit beside the switch in full
+     takes the next line, and the button stays at the top. */
+  .app-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px 16px 0;
+  }
+  .app-lead {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    min-width: 0;
+    /* The Settings button's height, so a line with the store alone is
+       centred on the button. */
+    min-height: 36px;
+  }
+  /* The switch takes the room the store line leaves, and all of it on a
+     page without one. Its least width is its words on one line each
+     (`min-content` of columns that are never narrower than their word);
+     the store line moves to the next line before a word of the switch
+     breaks. With room to spare the columns are equal, as they were. */
+  .app-lead > [data-testid='group-switch'] {
+    flex: 1 1 auto;
+    width: min-content;
+  }
+  .app-lead > [data-testid='group-switch'] > [role='radiogroup'] {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(max-content, 1fr);
+  }
+
   /* The dock: the nav capsule and the page's main button
      (PageMainButton.tsx) float in one box at the foot of the screen.
      2026-12: the button is a line of its own over the capsule, as wide as

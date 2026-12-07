@@ -447,12 +447,14 @@ export function OrderPage() {
             (top-right pill + MainButton) was visual stutter.
           The sticky strip now carries only the SearchInput + category
           ChipBar — the actual filters the user interacts with. */}
+      {/* The store and the day this order is for. The label left this
+          page on 2026-07-30 for the top strip, and the screen on
+          2026-11-15 with that strip (history below); after that nothing
+          said which store an order was for. On the page's first line,
+          beside the Settings button (2026-12-07; until then the first row
+          of the sticky strip below). */}
+      <PageStoreLine date={orderDate} />
       <StickyPageBar direction="col">
-        {/* The store and the day this order is for. The label left this
-            page on 2026-07-30 for the top strip, and the screen on
-            2026-11-15 with that strip (history below); since then nothing
-            said which store an order was for. */}
-        <PageStoreLine date={orderDate} />
         {canLeaveNewBatch ? (
           <Button
             size="sm"
@@ -704,7 +706,7 @@ export function OrderPage() {
       {/* O1: the review is an optional look now; the main button submits. */}
       {canSubmit && selectedCount > 0 ? (
         <div className="flex justify-center px-4 py-3">
-          <Button variant="ghost" onClick={() => setReviewOpen(true)}>
+          <Button variant="ghost" data-testid="order-view" onClick={() => setReviewOpen(true)}>
             {i18n.t('order.review.view')}
           </Button>
         </div>
