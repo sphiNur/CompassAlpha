@@ -22,7 +22,7 @@
 #
 #   3. e2e
 #        Drives the real app in Chromium against a real api and database
-#        (tests/e2e). Runs on pushes to main and on PRs; ~2min.
+#        (tests/e2e). Runs on pushes to main and on PRs; ~4min.
 #
 # What we DON'T run here:
 #   - Browser smokes (browser-smoke.ts, browser-smoke-deep.ts) hit the
