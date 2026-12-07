@@ -173,6 +173,12 @@ jobs:
             apps/web/src \
             scripts
 
+      - name: Page tests (happy-dom)
+        # Roadmap P2-03: components of the new interface drawn in a DOM
+        # and tapped. A run of their own, each file with fresh modules;
+        # apps/web/src/next/testing/dom.ts says why.
+        run: bun run scripts/page-tests.ts
+
   # ============ Job 2: PG-backed integration tests ============
   integration:
     name: integration tests (Postgres)

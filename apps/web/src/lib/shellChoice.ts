@@ -97,3 +97,26 @@ export function resetShellChoiceForTest(): void {
   classicThisStart = false;
   listeners.clear();
 }
+
+/**
+ * Where the new interface's addresses live (P2-03): every screen of it is
+ * under this path, and the present interface uses no path at all.
+ */
+export const NEXT_BASE = '/n';
+
+/**
+ * The present interface reads the last part of the address as the tab to
+ * open (lib/deepLink.ts), so an address of the new interface must not be
+ * left under it: `/n/s/<store>/order` would open Order. Called before the
+ * present interface is drawn; Telegram's own data after the `#` stays.
+ */
+export function leaveNextAddress(): void {
+  if (typeof window === 'undefined') return;
+  const { pathname, hash } = window.location;
+  if (pathname !== NEXT_BASE && !pathname.startsWith(`${NEXT_BASE}/`)) return;
+  try {
+    window.history.replaceState(window.history.state, '', `/${hash}`);
+  } catch {
+    /* an address we cannot change: the tab it names is opened at worst */
+  }
+}

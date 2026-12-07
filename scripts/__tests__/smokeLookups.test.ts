@@ -10,7 +10,13 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUILTIN_ROLES } from '../../packages/db/src/seed-data.ts';
-import { SMOKE_PERSONAS, fakeSession, smokeSession } from '../lib/smokeHarness.ts';
+import {
+  NEXT_STORE_ID,
+  SMOKE_PERSONAS,
+  fakeSession,
+  nextSmokeSession,
+  smokeSession,
+} from '../lib/smokeHarness.ts';
 
 const ROOT = join(import.meta.dir, '..', '..');
 const SMOKES = ['scripts/browser-smoke.ts', 'scripts/browser-smoke-deep.ts'];
@@ -121,4 +127,22 @@ describe('smoke personas', () => {
     expect(smokeSession('staff').adminStoreIds).toEqual([]);
     expect(smokeSession('purchaser').adminStoreIds).toEqual([]);
   });
+});
+
+// Roadmap P2-03: the same personas, shown the second interface.
+describe('smoke personas of the second interface', () => {
+  for (const persona of SMOKE_PERSONAS) {
+    test(`${persona}: the same rights, switched over, in a store with a UUID`, () => {
+      const base = smokeSession(persona);
+      const next = nextSmokeSession(persona);
+      expect(next.ui).toEqual({ own: 'next', stores: {} });
+      expect(next.permissions).toEqual(base.permissions);
+      expect(next.stores.map((s) => s.id)).toEqual([NEXT_STORE_ID]);
+      expect(next.storePermissions).toEqual({ [NEXT_STORE_ID]: base.storePermissions['store-1']! });
+      expect(next.adminStoreIds).toEqual(base.adminStoreIds.map(() => NEXT_STORE_ID));
+      expect(NEXT_STORE_ID).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+    });
+  }
 });
