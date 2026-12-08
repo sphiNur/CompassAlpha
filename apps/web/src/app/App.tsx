@@ -5,7 +5,7 @@ import { ConfirmProvider, ThemeProvider, ToastProvider } from '@compass/ui';
 import { initLogger, getLogger } from '@compass/telemetry';
 import { CLIENT_LOG_BATCH_MAX, CLIENT_LOG_BATCH_MAX_BYTES } from '@compass/contracts/limits';
 import { trpc, buildTrpcClient, sendClientLogs } from '../lib/trpc';
-import { runningBuildId } from '../lib/build';
+import { releaseLabel } from '../lib/build';
 import { reportLastReload } from '../lib/reload';
 import { startUsage } from '../lib/usage';
 import {
@@ -34,7 +34,7 @@ interface CompassWindow extends Window { __compassLoggerBooted?: boolean }
 const compassWindow = isBrowser ? (window as CompassWindow) : null;
 if (compassWindow && !compassWindow.__compassLoggerBooted) {
   const logger = initLogger({
-    appVersion: runningBuildId() ?? 'dev',
+    appVersion: releaseLabel(),
     maxBatchEvents: CLIENT_LOG_BATCH_MAX,
     maxBatchBytes: CLIENT_LOG_BATCH_MAX_BYTES,
   });

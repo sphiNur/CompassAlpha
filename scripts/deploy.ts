@@ -102,6 +102,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { waitUntilReady } from './lib/liveSite';
 import { ciProblemFor, liveReleaseAt, runGh } from './lib/provenance';
+import { nextReleaseName, releaseDay } from './lib/releaseName';
 import { RSYNC_FLAGS, releaseTree, unpackRelease, writeRelease } from './lib/release';
 import {
   APP_DIR,
@@ -454,10 +455,60 @@ async function provenanceGates(): Promise<string> {
   const releaseSha =
     runCapture('git rev-parse --short=12 HEAD').trim() + (FORCED ? '-unverified' : '');
 
+  // The name people read (Settings, client logs, the GitHub tag): the day
+  // and its number that day, past the live release and the day's tags.
+  releaseName = nextReleaseName(releaseDay(new Date()), [live?.name, ...releaseTagsOnOrigin()]);
+
   console.log(`Release sha: ${releaseSha}`);
+  console.log(`Release name: ${releaseName}`);
   console.log(`Branch: ${gitBranch}`);
   return releaseSha;
 }
+
+/** The release tags (`v2026.12.08-1`) on origin; none when it cannot be asked. */
+function releaseTagsOnOrigin(): string[] {
+  const r = spawnSync('git', ['ls-remote', '--tags', '--refs', 'origin', 'v2*'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: MINUTE,
+  });
+  if (r.status !== 0) {
+    console.log('  \x1b[33m⚠ could not list the release tags on origin\x1b[0m');
+    return [];
+  }
+  return r.stdout
+    .split('\n')
+    .map((line) => line.split('refs/tags/')[1]?.trim() ?? '')
+    .filter(Boolean);
+}
+
+/**
+ * Tags the deployed commit `v<name>` on origin. A failure only warns:
+ * the release is live either way, and the name is in its bundle.
+ */
+function tagRelease(name: string): void {
+  const tag = `v${name}`;
+  const head = runCapture('git rev-parse HEAD').trim();
+  const made = spawnSync('git', ['tag', '-a', tag, head, '-m', `release ${name}`], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  });
+  const pushed =
+    made.status === 0
+      ? spawnSync('git', ['push', 'origin', `refs/tags/${tag}`], {
+          cwd: ROOT,
+          encoding: 'utf8',
+          timeout: 2 * MINUTE,
+        })
+      : made;
+  if (pushed.status === 0) console.log(`  ✓ tagged ${head.slice(0, 12)} as ${tag} on origin`);
+  else
+    console.log(
+      `  \x1b[33m⚠ could not tag the release ${tag}: ${(pushed.stderr || '').trim().split('\n')[0]}\x1b[0m`,
+    );
+}
+/** The release's name (scripts/lib/releaseName.ts), set by provenanceGates. */
+let releaseName = '';
 // A rollback ships nothing from this machine, so provenance is moot.
 const releaseSha = ROLLBACK ? '' : await provenanceGates();
 /** The build the smoke must find live (a rollback learns it after the restore). */
@@ -1051,7 +1102,7 @@ if (!DRY) {
             'export PATH=$HOME/.bun/bin:$PATH',
             `cd ${APP_DIR}/apps/web`,
             'rm -rf dist.next',
-            `VITE_BUILD_SHA=${JSON.stringify(releaseSha)} pnpm exec vite build --outDir dist.next --emptyOutDir 2>&1 | tail -10`,
+            `VITE_BUILD_SHA=${JSON.stringify(releaseSha)} VITE_RELEASE_NAME=${JSON.stringify(releaseName)} pnpm exec vite build --outDir dist.next --emptyOutDir 2>&1 | tail -10`,
             'test -f dist.next/index.html',
           ].join(' && '),
         ),
@@ -1202,6 +1253,8 @@ if (!DRY) {
   } catch {
     console.log(`  \x1b[33mbuild-id.txt missing — buildShaPlugin may not have run\x1b[0m`);
   }
+  const liveName = ssh(`cat ${APP_DIR}/apps/web/dist/release-name.txt 2>/dev/null || true`).trim();
+  console.log(`  release: ${liveName || '(no name: a release from before names)'}`);
 }
 
 // The smoke's realtime check needs the token-less probe (N1, 2026-10-30).
@@ -1258,6 +1311,11 @@ const bsd = spawnSync(
 if (bsd.status !== 0) {
   console.error(`\x1b[31m✖ deep browser smoke FAILED${stoppedNote(bsd, LIMIT.smoke)}\x1b[0m`);
   process.exit(1);
+}
+
+if (!ROLLBACK && !DRY && releaseName && !releaseSha.endsWith('-unverified')) {
+  step('9. tag the release on GitHub');
+  tagRelease(releaseName);
 }
 
 console.log(

@@ -47,6 +47,30 @@ function readWebBuildId(): string {
   return env.VITE_BUILD_SHA ?? 'dev';
 }
 
+/**
+ * The web release's name for people, `2026.12.08-1` (scripts/lib/releaseName.ts),
+ * from apps/web/dist/release-name.txt; null for a release from before names
+ * or a build no deploy named. Read at each call, like the build id.
+ */
+function readWebReleaseName(): string | null {
+  const __dirname = dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    join(__dirname, '..', '..', 'web', 'dist', 'release-name.txt'),
+    join(__dirname, '..', '..', '..', 'apps', 'web', 'dist', 'release-name.txt'),
+  ];
+  for (const path of candidates) {
+    if (existsSync(path)) {
+      try {
+        const name = readFileSync(path, 'utf8').trim();
+        if (name) return name;
+      } catch {
+        /* fall through */
+      }
+    }
+  }
+  return null;
+}
+
 export function createApp() {
   const app = new Hono();
 
@@ -104,6 +128,7 @@ export function createApp() {
   app.get('/health/version', (c) =>
     c.json({
       commit: readWebBuildId(),
+      release: readWebReleaseName(),
       apiStartedAt: STARTED_AT,
       // Kept for back-compat with the earlier /version client.
       startedAt: STARTED_AT,

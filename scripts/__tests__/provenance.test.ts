@@ -127,6 +127,18 @@ describe('the release that is live (OPS-05)', () => {
     });
   });
 
+  test('a release that has a name gives it, one from before names none', () => {
+    expect(liveRelease({ commit: '543e49dc6e00', release: '2026.12.08-1' })).toEqual({
+      sha: '543e49dc6e00',
+      verified: true,
+      name: '2026.12.08-1',
+    });
+    expect(liveRelease({ commit: '543e49dc6e00', release: null })).toEqual({
+      sha: '543e49dc6e00',
+      verified: true,
+    });
+  });
+
   test("the site's own answer, or null when it gives none", async () => {
     const answer = (status: number, body: unknown) =>
       (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;

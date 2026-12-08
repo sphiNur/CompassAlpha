@@ -26,7 +26,7 @@ import {
   useToast,
   useConfirm,
 } from '@compass/ui';
-import { runningBuildId } from '../lib/build';
+import { runningBuildId, runningReleaseName } from '../lib/build';
 import { formatList } from '../lib/listFormat';
 import { trpc } from '../lib/trpc';
 import { useAuthStore } from '../stores/authStore';
@@ -68,6 +68,8 @@ export function SettingsSheet({ open, onOpenChange, pageMenu }: Props) {
   // The build for the About row, so a bug report can say which one it
   // is (review COREWEB1-12: always "dev" before).
   const buildId = runningBuildId() ?? 'dev';
+  // The release's name (2026.12.08-1) where a deploy gave one.
+  const releaseName = runningReleaseName();
 
   const switchOrganization = trpc.auth.switchOrganization.useMutation({
     meta: BLOCKS_NAVIGATION,
@@ -189,7 +191,16 @@ export function SettingsSheet({ open, onOpenChange, pageMenu }: Props) {
             {/* UI-14: the build is a code, so monospace. */}
             <DetailRow
               label={i18n.t('settings.about.build')}
-              value={<span className="font-mono">{buildId}</span>}
+              value={
+                releaseName ? (
+                  <span>
+                    {releaseName}{' '}
+                    <span className="font-mono text-[var(--c-fg-muted)]">{buildId.slice(0, 8)}</span>
+                  </span>
+                ) : (
+                  <span className="font-mono">{buildId}</span>
+                )
+              }
             />
             <p className="text-old-label text-[var(--c-fg-muted)]">
               {i18n.t('settings.profile.lockedHint')}

@@ -13,13 +13,17 @@ function buildShaPlugin(): Plugin {
   // /health/version reads build-id.txt at request time, letting the
   // client detect "you're on an old bundle" and prompt a reload.
   const sha = process.env.VITE_BUILD_SHA || String(Date.now());
+  // The release's name for people, `2026.12.08-1` (scripts/lib/releaseName.ts),
+  // given by a deploy; empty in other builds.
+  const name = process.env.VITE_RELEASE_NAME || '';
   return {
     name: 'compass:build-sha',
     transformIndexHtml(html) {
-      return html.replace(/%VITE_BUILD_SHA%/g, sha);
+      return html.replace(/%VITE_BUILD_SHA%/g, sha).replace(/%VITE_RELEASE_NAME%/g, name);
     },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'build-id.txt', source: sha });
+      if (name) this.emitFile({ type: 'asset', fileName: 'release-name.txt', source: name });
     },
   };
 }
