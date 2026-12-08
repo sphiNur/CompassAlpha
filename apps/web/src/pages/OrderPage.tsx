@@ -9,7 +9,6 @@ import {
   EmptyState,
   SectionLabel,
   Sheet,
-  StickyPageBar,
   SkeletonList,
 } from '@compass/ui';
 import { DockSearch } from '../components/dock/DockSearch';
@@ -383,9 +382,13 @@ export function OrderPage() {
             ("Review Order (N)") which is always at the bottom of the
             screen and updates live. Showing the same number twice
             (top-right pill + MainButton) was visual stutter.
-          The sticky strip now carries only the SearchInput + category
+          The strip now carries only the SearchInput + category
           ChipBar — the actual filters the user interacts with. */}
-      <StickyPageBar direction="col">
+      {/* Owner 2026-12-08: the category bar goes with the page. It was
+          pinned (StickyPageBar) and stayed over the list all the way down;
+          it is the page's first lines now, the same strip at rest, and
+          scrolls away like the rest. */}
+      <div className="flex flex-col gap-2 border-b border-[var(--c-divider)] px-4 py-2">
         {canLeaveNewBatch ? (
           <Button
             size="sm"
@@ -464,7 +467,7 @@ export function OrderPage() {
             }
           </DataState>
         </ChipBar>
-      </StickyPageBar>
+      </div>
       {staleWarning}
       {/* ORD-3 (2026-10-30): changes waiting in the outbox were invisible. */}
       <PendingSyncNotice
