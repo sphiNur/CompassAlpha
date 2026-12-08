@@ -1081,7 +1081,7 @@ export const zh = {
   'order.status.rejectedBy': '{who} · {time}',
   'order.catalogEmpty.title': '还没有商品',
   'order.catalogEmpty.description':
-    '管理员可以在「{path}」里添加。目录里没有的东西，写在下面的「其他物品」里。',
+    '管理员可以在「{path}」里添加。目录里没有的东西，写在上面的「其他物品」里。',
   'order.review.needsNetwork': '提交需要联网，改动已经存在手机上。',
   'order.extras.qtyLabel': '数量',
   'order.extras.unitLabel': '单位',

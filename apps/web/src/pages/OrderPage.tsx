@@ -508,6 +508,30 @@ export function OrderPage() {
         </div>
       ) : null}
 
+      {/* Session-level "其他物品" structured extras (M3.16-C,
+          2026-05-16). Replaces the M1.8 free-text textarea with a
+          structured list of {name, qty, unit, note?} rows.
+          Owner 2026-12-08: above the catalog. It sat under the last
+          product, so adding an item the catalog does not have meant
+          scrolling the whole list to its end. Read-only once the session
+          leaves draft (shown read-only on Approval / Run pages).
+          2026-10-21 audit CA-27: also rendered BEFORE any session
+          exists — an order of only non-catalog items is legitimate;
+          the first save lazy-creates the draft (see saveExtras). */}
+      {showExtrasEditor ? (
+        <SessionExtrasEditor
+          sessionId={extrasSessionId}
+          storeId={currentStoreId ?? ''}
+          // Rows saved before M3.34 (2026-05-19) may carry free text such
+          // as "kgs" or "公斤". ORD-13 (2026-11-11): shown as written, not
+          // turned into 'kg' (which re-saving then made true); the editor
+          // asks for a unit from the list before it saves again.
+          initialValue={sessionQuery.data?.extras ?? []}
+          isReadOnly={isReadOnly}
+          onSave={saveExtras}
+        />
+      ) : null}
+
       {/* DX-ORD-4 (2026-11-01): "empty" is judged on what can be ordered —
           it was judged on the list including archived products, so a
           catalog of only archived ones showed a blank page — and says why,
@@ -603,30 +627,6 @@ export function OrderPage() {
           </ul>
         )}
       </DataState>
-
-      {/* Session-level "其他物品" structured extras (M3.16-C,
-          2026-05-16). Replaces the M1.8 free-text textarea with a
-          structured list of {name, qty, unit, note?} rows. Sits at
-          the bottom of the SKU list so it's the last thing the staff
-          sees before reviewing — natural placement for "and these
-          items aren't in the catalog". Read-only once the session
-          leaves draft (shown read-only on Approval / Run pages).
-          2026-10-21 audit CA-27: also rendered BEFORE any session
-          exists — an order of only non-catalog items is legitimate;
-          the first save lazy-creates the draft (see saveExtras). */}
-      {showExtrasEditor ? (
-        <SessionExtrasEditor
-          sessionId={extrasSessionId}
-          storeId={currentStoreId ?? ''}
-          // Rows saved before M3.34 (2026-05-19) may carry free text such
-          // as "kgs" or "公斤". ORD-13 (2026-11-11): shown as written, not
-          // turned into 'kg' (which re-saving then made true); the editor
-          // asks for a unit from the list before it saves again.
-          initialValue={sessionQuery.data?.extras ?? []}
-          isReadOnly={isReadOnly}
-          onSave={saveExtras}
-        />
-      ) : null}
 
       {/* O1: the review is an optional look now; the main button submits. */}
       {canSubmit && selectedCount > 0 ? (
