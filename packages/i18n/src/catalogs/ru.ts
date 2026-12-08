@@ -1212,7 +1212,7 @@ export const ru = {
   'order.status.rejectedBy': '{who} · {time}',
   'order.catalogEmpty.title': 'Товаров пока нет',
   'order.catalogEmpty.description':
-    'Их добавляет администратор в разделе «{path}». То, чего нет в каталоге, можно указать ниже в «Прочие позиции».',
+    'Их добавляет администратор в разделе «{path}». То, чего нет в каталоге, можно указать выше в «Прочие позиции».',
   'order.review.needsNetwork': 'Для отправки нужен интернет. Изменения сохранены на телефоне.',
   'order.extras.qtyLabel': 'Количество',
   'order.extras.unitLabel': 'Единица',

@@ -1212,7 +1212,7 @@ export const uz = {
   'order.status.rejectedBy': '{who} · {time}',
   'order.catalogEmpty.title': 'Hali mahsulotlar yoʻq',
   'order.catalogEmpty.description':
-    'Ularni administrator «{path}» boʻlimida qoʻshadi. Katalogda yoʻq narsalarni pastdagi «Boshqa narsalar»ga yozing.',
+    'Ularni administrator «{path}» boʻlimida qoʻshadi. Katalogda yoʻq narsalarni yuqoridagi «Boshqa narsalar»ga yozing.',
   'order.review.needsNetwork': 'Yuborish uchun internet kerak. Oʻzgarishlar telefonda saqlangan.',
   'order.extras.qtyLabel': 'Miqdor',
   'order.extras.unitLabel': 'Birlik',

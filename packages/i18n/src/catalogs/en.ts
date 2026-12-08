@@ -1277,7 +1277,7 @@ export const en = {
   'order.status.rejectedBy': 'By {who} · {time}',
   'order.catalogEmpty.title': 'No products yet',
   'order.catalogEmpty.description':
-    'An admin adds them in {path}. Anything not in the catalog can go under Other items below.',
+    'An admin adds them in {path}. Anything not in the catalog can go under Other items above.',
   'order.review.needsNetwork':
     'Submitting needs a connection. Your changes are saved on this phone.',
   'order.extras.qtyLabel': 'Quantity',
