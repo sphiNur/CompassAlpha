@@ -13,6 +13,7 @@ import {
 import { trpc } from '../../lib/trpc';
 import {
   badExtraQty,
+  blankExtraRow,
   cleanExtraRows,
   extraLinesToSave,
   isInvalidExtraRow,
@@ -54,7 +55,14 @@ export function SessionExtrasEditor({
   isReadOnly,
   onSave,
   inSheet = false,
+  startRowSignal = 0,
 }: {
+  /**
+   * Owner 2026-12-08: opened from the category bar's "Other items" chip.
+   * Each change of this number starts a row to type into when the list
+   * has none, so the name field is there without a tap on "+ Add".
+   */
+  startRowSignal?: number;
   /** DX-ORD-12: inside a sheet, which pads its body already. */
   inSheet?: boolean;
   /** null = no session yet (CA-27); the first save lazy-creates it. */
@@ -194,6 +202,16 @@ export function SessionExtrasEditor({
     };
   }, [flushPendingSave]);
 
+  // The chip's tap (startRowSignal): a row to type into when there is
+  // none. Not saved until it has a name, like a row from "+ Add".
+  const seenStartRowRef = useRef(startRowSignal);
+  useEffect(() => {
+    if (startRowSignal === seenStartRowRef.current) return;
+    seenStartRowRef.current = startRowSignal;
+    if (isReadOnly) return;
+    setRows((prev) => (prev.length === 0 ? [blankExtraRow()] : prev));
+  }, [startRowSignal, isReadOnly]);
+
   // Read-only and nothing to show → render nothing (avoids an empty
   // section under a submitted/approved session).
   const cleanedView = cleanExtraRows(rows);
@@ -224,7 +242,7 @@ export function SessionExtrasEditor({
   const addRow = () => {
     setRows((prev) => {
       if (prev.length >= 50) return prev;
-      const next: ExtraDraft[] = [...prev, { name: '', qty: '1', unit: 'kg' as const }];
+      const next: ExtraDraft[] = [...prev, blankExtraRow()];
       // Don't fire save immediately — name is empty, cleanExtraRows
       // drops it. The save fires when the user types into the name field.
       return next;

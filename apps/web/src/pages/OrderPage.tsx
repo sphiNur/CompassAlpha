@@ -159,6 +159,8 @@ export function OrderPage() {
     activeCategory,
     setActiveCategory,
     showAll,
+    extrasOnly: extrasPicked,
+    showExtras,
     filteredSkus,
     catalogGroups,
     categoryNameById,
@@ -195,6 +197,17 @@ export function OrderPage() {
     sessionQuery.data && sessionQuery.data.id !== 'optimistic' ? sessionQuery.data.id : null;
   const showExtrasEditor =
     !!currentStoreId && (extrasSessionId !== null || (!isReadOnly && sessionQuery.isSuccess));
+  // Owner 2026-12-08: the "Other items" chip on the category bar. Each tap
+  // asks the editor for a row to type into when it has none.
+  // Only while the chip and the editor are there: with neither (the order
+  // of another store still loading) the catalog shows, not an empty page.
+  const canEditExtras = showExtrasEditor && !isReadOnly;
+  const extrasOnly = extrasPicked && canEditExtras;
+  const [extrasOpened, setExtrasOpened] = useState(0);
+  const openExtras = () => {
+    showExtras();
+    setExtrasOpened((n) => n + 1);
+  };
 
   // UX-02 (2026-11-13): an empty draft offers the last sent order's lines,
   // set through the same write a + tap makes (outbox, debounced, per
@@ -442,9 +455,22 @@ export function OrderPage() {
             areas (hit-44) need; a scroller clips everything past its padding. */}
         <ChipBar ariaLabel={i18n.t('order.categoriesAriaLabel')} className="-mx-4 -my-1.5 px-4 py-1.5">
           {/* M3.10: "All" clears the search too (useCatalogFilter). */}
-          <Chip selected={activeCategory === null} onClick={showAll}>
+          <Chip selected={activeCategory === null && !extrasOnly} onClick={showAll}>
             {i18n.t('order.categories.all')}
           </Chip>
+          {/* Owner 2026-12-08: "add other item" was under the last product,
+              a whole catalog's scroll away. Next to "All", on the pinned
+              bar, it is one tap from anywhere; the count says the order
+              has some. The section also stays under the catalog. */}
+          {canEditExtras ? (
+            <Chip selected={extrasOnly} onClick={openExtras} data-testid="order-extras-chip">
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden>+</span>
+                {i18n.t('order.extras.label')}
+                {extrasCount > 0 ? <span className="tabular-nums">{extrasCount}</span> : null}
+              </span>
+            </Chip>
+          ) : null}
           <DataState query={categoriesQuery}>
             {(cats) =>
               cats.map((c) => (
@@ -497,7 +523,9 @@ export function OrderPage() {
         </div>
       ) : null}
 
-      {draftEmpty && repeatFill.length > 0 ? (
+      {/* With "Other items" picked the catalog and what fills it in are
+          not shown: the editor below is the page. */}
+      {!extrasOnly && draftEmpty && repeatFill.length > 0 ? (
         <div className="flex flex-col gap-1.5 px-4 pt-3">
           <Button block variant="secondary" onClick={repeatLastOrder}>
             {i18n.t('order.repeatLast.action')}
@@ -512,97 +540,99 @@ export function OrderPage() {
           it was judged on the list including archived products, so a
           catalog of only archived ones showed a blank page — and says why,
           not "tap + next to a product" when there is none to tap. */}
-      <DataState
-        query={skusQuery}
-        loading={<SkeletonList count={6} />}
-        emptyWhen={() => skus.length === 0}
-        empty={
-          <EmptyState
-            title={i18n.t('order.catalogEmpty.title')}
-            description={i18n.t('order.catalogEmpty.description', {
-              path: i18n.t('common.navPath', {
-                parent: i18n.t('nav.admin'),
-                child: i18n.t('admin.section.catalog'),
-              }),
-            })}
-          />
-        }
-      >
-        {() => (
-          <ul className="flex flex-col" role="list">
-            {filteredSkus.length === 0 && (deferredSearch || activeCategory) ? (
-              <li>
-                {/* Review UI-13 (2026-11-11): a line in the list, as on the
-                    run preview, not a page heading inside it. */}
-                <EmptyState
-                  compact
-                  title={i18n.t('order.search.noMatches.title')}
-                  description={i18n.t('order.search.noMatches.description')}
-                />
-              </li>
-            ) : null}
-            {catalogGroups.map((group, groupIndex) => {
-              // Rows above this group, for SkuRow's index.
-              const rowsBefore = catalogGroups
-                .slice(0, groupIndex)
-                .reduce((n, g) => n + g.skus.length, 0);
-              // DX-ORD-6: headings under "All"; a picked category is its own
-              // heading already. Archived lines always say what they are.
-              const showHeading =
-                group.key !== 'search' && (group.archived || activeCategory === null);
-              const heading = group.archived
-                ? i18n.t('order.review.archived')
-                : group.categoryId
-                  ? (categoryNameById.get(group.categoryId) ?? '')
-                  : i18n.t('order.categories.uncategorized');
-              return (
-                <li key={group.key}>
-                  {showHeading ? (
-                    <SectionLabel
-                      as="h3"
-                      className={cn('pt-3', group.archived && 'text-[var(--c-warning-fg)]')}
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        {!group.archived && group.categoryId ? (
-                          <CategoryIcon
-                            names={
-                              categoriesQuery.data?.find((c) => c.id === group.categoryId)
-                                ?.names ?? {}
-                            }
-                          />
-                        ) : null}
-                        {heading}
-                      </span>
-                    </SectionLabel>
-                  ) : null}
-                  <ul className="flex flex-col" role="list">
-                    {group.skus.map((sku, i) => (
-                      <SkuRow
-                        key={sku.id}
-                        index={rowsBefore + i}
-                        sku={sku}
-                        archived={!!sku.isArchived}
-                        myQty={myQtyBySku.get(sku.id) ?? 0}
-                        totalQty={totalQtyBySku.get(sku.id) ?? 0}
-                        otherContribCount={
-                          (contributorsBySku.get(sku.id) ?? [])
-                            .filter((c) => c.memberId !== myMemberId).length
-                        }
-                        isReadOnly={isReadOnly}
-                        storeId={currentStoreId}
-                        productNameParts={productNameParts}
-                        unitLabel={unitLabel}
-                        i18n={i18n}
-                        onQtyChange={handleQtyChange}
-                      />
-                    ))}
-                  </ul>
+      {extrasOnly ? null : (
+        <DataState
+          query={skusQuery}
+          loading={<SkeletonList count={6} />}
+          emptyWhen={() => skus.length === 0}
+          empty={
+            <EmptyState
+              title={i18n.t('order.catalogEmpty.title')}
+              description={i18n.t('order.catalogEmpty.description', {
+                path: i18n.t('common.navPath', {
+                  parent: i18n.t('nav.admin'),
+                  child: i18n.t('admin.section.catalog'),
+                }),
+              })}
+            />
+          }
+        >
+          {() => (
+            <ul className="flex flex-col" role="list">
+              {filteredSkus.length === 0 && (deferredSearch || activeCategory) ? (
+                <li>
+                  {/* Review UI-13 (2026-11-11): a line in the list, as on the
+                      run preview, not a page heading inside it. */}
+                  <EmptyState
+                    compact
+                    title={i18n.t('order.search.noMatches.title')}
+                    description={i18n.t('order.search.noMatches.description')}
+                  />
                 </li>
-              );
-            })}
-          </ul>
-        )}
-      </DataState>
+              ) : null}
+              {catalogGroups.map((group, groupIndex) => {
+                // Rows above this group, for SkuRow's index.
+                const rowsBefore = catalogGroups
+                  .slice(0, groupIndex)
+                  .reduce((n, g) => n + g.skus.length, 0);
+                // DX-ORD-6: headings under "All"; a picked category is its own
+                // heading already. Archived lines always say what they are.
+                const showHeading =
+                  group.key !== 'search' && (group.archived || activeCategory === null);
+                const heading = group.archived
+                  ? i18n.t('order.review.archived')
+                  : group.categoryId
+                    ? (categoryNameById.get(group.categoryId) ?? '')
+                    : i18n.t('order.categories.uncategorized');
+                return (
+                  <li key={group.key}>
+                    {showHeading ? (
+                      <SectionLabel
+                        as="h3"
+                        className={cn('pt-3', group.archived && 'text-[var(--c-warning-fg)]')}
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          {!group.archived && group.categoryId ? (
+                            <CategoryIcon
+                              names={
+                                categoriesQuery.data?.find((c) => c.id === group.categoryId)
+                                  ?.names ?? {}
+                              }
+                            />
+                          ) : null}
+                          {heading}
+                        </span>
+                      </SectionLabel>
+                    ) : null}
+                    <ul className="flex flex-col" role="list">
+                      {group.skus.map((sku, i) => (
+                        <SkuRow
+                          key={sku.id}
+                          index={rowsBefore + i}
+                          sku={sku}
+                          archived={!!sku.isArchived}
+                          myQty={myQtyBySku.get(sku.id) ?? 0}
+                          totalQty={totalQtyBySku.get(sku.id) ?? 0}
+                          otherContribCount={
+                            (contributorsBySku.get(sku.id) ?? [])
+                              .filter((c) => c.memberId !== myMemberId).length
+                          }
+                          isReadOnly={isReadOnly}
+                          storeId={currentStoreId}
+                          productNameParts={productNameParts}
+                          unitLabel={unitLabel}
+                          i18n={i18n}
+                          onQtyChange={handleQtyChange}
+                        />
+                      ))}
+                    </ul>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </DataState>
+      )}
 
       {/* Session-level "其他物品" structured extras (M3.16-C,
           2026-05-16). Replaces the M1.8 free-text textarea with a
@@ -625,6 +655,7 @@ export function OrderPage() {
           initialValue={sessionQuery.data?.extras ?? []}
           isReadOnly={isReadOnly}
           onSave={saveExtras}
+          startRowSignal={extrasOpened}
         />
       ) : null}
 

@@ -3,7 +3,15 @@
  * category chips, grouped for the list (review ORD-10, step 2: moved out
  * of OrderPage as it was).
  */
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useMemo, useState } from 'react';
+import {
+  WHOLE_CATALOG,
+  pickCategory,
+  showAll as wholeCatalog,
+  showExtras as extrasAlone,
+  typeSearch,
+  type CatalogView,
+} from './catalogView';
 import { normalizeQuery, rankNameLike } from '../../lib/searchMatch';
 import { useAnnounce } from '../../hooks/useAnnounce';
 import { useI18n, useProductName } from '../../hooks/useI18n';
@@ -22,10 +30,21 @@ export function useCatalogFilter<S extends GroupableSku & { names: Record<string
 }) {
   const i18n = useI18n();
   const productName = useProductName();
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  // The category, the search and "other items only" change together
+  // (catalogView.ts has the rules).
+  const [view, setView] = useState<CatalogView>(WHOLE_CATALOG);
+  const activeCategory = view.category;
   // M1.10 (2026-05-08): cross-language SKU search. Lives above the
   // category chip-bar; queries match across uz/ru/en/zh names + code.
-  const [searchQuery, setSearchQuery] = useState('');
+  const searchQuery = view.search;
+  const setActiveCategory = useCallback(
+    (category: string) => setView((v) => pickCategory(v, category)),
+    [],
+  );
+  const setSearchQuery = useCallback(
+    (search: string) => setView((v) => typeSearch(v, search)),
+    [],
+  );
   // Perf (2026-11-05): the input shows every keystroke at once; the 300-row
   // list filters against this deferred copy, so React can paint the typed
   // character first and redo the list in the next, interruptible render.
@@ -97,10 +116,9 @@ export function useCatalogFilter<S extends GroupableSku & { names: Record<string
    * search alongside the category reset matches the natural "show me
    * everything" intent.
    */
-  const showAll = () => {
-    setActiveCategory(null);
-    setSearchQuery('');
-  };
+  const showAll = () => setView(wholeCatalog());
+  /** The "Other items" chip (owner 2026-12-08; catalogView.ts). */
+  const showExtras = () => setView(extrasAlone());
 
   return {
     searchQuery,
@@ -110,6 +128,9 @@ export function useCatalogFilter<S extends GroupableSku & { names: Record<string
     activeCategory,
     setActiveCategory,
     showAll,
+    /** Only the order's other items are shown; the catalog is not listed. */
+    extrasOnly: view.extrasOnly,
+    showExtras,
     filteredSkus,
     catalogGroups,
     categoryNameById,

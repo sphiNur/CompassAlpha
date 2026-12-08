@@ -22,6 +22,11 @@ export interface ExtraDraft {
   note?: string;
 }
 
+/** A new row, before its name is typed: not sent until it has one. */
+export function blankExtraRow(): ExtraDraft {
+  return { name: '', qty: '1', unit: 'kg' };
+}
+
 /** A row as it is sent: its unit is one CanonicalUnitSchema accepts. */
 export type ExtraLine = Omit<ExtraDraft, 'unit'> & { unit: CanonicalUnit };
 

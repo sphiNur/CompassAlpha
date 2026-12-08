@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { CanonicalUnit } from '@compass/contracts';
 import {
+  blankExtraRow,
   cleanExtraRows,
   extraLinesToSave,
   isInvalidExtraRow,
@@ -45,6 +46,16 @@ describe('a unit that is not on the list', () => {
 });
 
 describe('the rows a save sends', () => {
+  // Owner 2026-12-08: the "Other items" chip starts a row to type into.
+  test('do not include a row just started, until it has a name', () => {
+    expect(blankExtraRow()).toEqual({ name: '', qty: '1', unit: 'kg' });
+    expect(extraLinesToSave([blankExtraRow()])).toEqual([]);
+    expect(isInvalidExtraRow(blankExtraRow())).toBe(false);
+    expect(extraLinesToSave([{ ...blankExtraRow(), name: 'Salt' }])).toEqual([
+      line('Salt', '1', 'kg'),
+    ]);
+  });
+
   test('are named, trimmed and carry a quantity the server takes', () => {
     expect(
       extraLinesToSave([
