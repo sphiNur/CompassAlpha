@@ -14,8 +14,8 @@
  *
  * What it asserts:
  *   - Order tab: the stubbed SKUs with their +/− controls; a + tap counts
- *     the item on the main action ("Submit order (1)"), which submits it
- *     in one tap; the optional "View order" sheet lists it.
+ *     the item on the main action ("Review order (1)"), whose sheet lists
+ *     it and submits it.
  *   - Review tab: the submitted session card and the Pending / Approved /
  *     Rejected tabs.
  *   - Run tab: the empty state (no approved sessions are stubbed).
@@ -416,7 +416,7 @@ async function run() {
     }
 
     // Review OPS-39: the count of chosen items rides the main action,
-    // "Submit order (N)" (O1): the in-page PageMainButton, or Telegram's
+    // "Review order (N)" (owner 2026-12-08): the in-page PageMainButton, or Telegram's
     // MainButton in older builds. (The header pill this used to read is
     // gone; its fallback, any digit in the page, could not fail.)
     const reviewLabel = async () =>
@@ -430,27 +430,27 @@ async function run() {
         // accessible name (aria-label), the text in older bundles.
         const name = (b: HTMLButtonElement) => b.getAttribute('aria-label') || b.textContent || '';
         const own = [...document.querySelectorAll('button')].filter((b) =>
-          /Submit order/.test(name(b)),
+          /Review order/.test(name(b)),
         );
         const last = own.at(-1);
         return last ? name(last) : '';
       });
-    const countOf = (label: string) => Number(/Submit order\s*\((\d+)\)/.exec(label)?.[1] ?? 0);
+    const countOf = (label: string) => Number(/Review order\s*\((\d+)\)/.exec(label)?.[1] ?? 0);
     let chosenLabel = await reviewLabel();
     for (let i = 0; i < 10 && countOf(chosenLabel) === 0; i++) {
       await page.waitForTimeout(300);
       chosenLabel = await reviewLabel();
     }
     record(
-      'Order page counts the item after a + tap (Submit order (N), N > 0)',
+      'Order page counts the item after a + tap (Review order (N), N > 0)',
       countOf(chosenLabel) > 0,
-      chosenLabel.replace(/\s+/g, ' ') || 'no Submit order action',
+      chosenLabel.replace(/\s+/g, ' ') || 'no Review order action',
     );
 
     // ---- Approve tab ----
-    // Submission flow (O1, 2026-11-13):
-    //   1. "View order" (optional) opens the review sheet; it is closed.
-    //   2. Main action "Submit order (N)" fires submit in one tap.
+    // Submission flow (owner 2026-12-08; one tap from O1, 2026-11-13, until then):
+    //   1. Main action "Review order (N)" opens the review sheet.
+    //   2. The sheet's "Submit order" fires submit.
     // The app now renders an in-DOM PageMainButton above the nav, while
     // older builds used Telegram's native MainButton. Smoke supports both.
     const clickMainAction = async (label: string): Promise<boolean> => {
@@ -469,19 +469,20 @@ async function run() {
       await button.click();
       return true;
     };
-    const viewOrder = page.locator('button', { hasText: 'View order' }).last();
-    if ((await viewOrder.count()) > 0) await viewOrder.click();
+    await clickMainAction('Review order');
     await page.waitForTimeout(400);
     const sheetText = await page.evaluate(() => {
       const dlg = document.querySelector('[role="dialog"]');
       return dlg?.textContent ?? '';
     });
-    record('View order sheet opens with selected items', /Apple/.test(sheetText));
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
-    await clickMainAction('Submit order');
+    record('Review sheet opens with selected items', /Apple/.test(sheetText));
+    record('Opening the review does not submit', mockSession?.status !== 'submitted');
+    const submitInSheet = page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Submit order', exact: true });
+    if ((await submitInSheet.count()) > 0) await submitInSheet.click();
     await page.waitForTimeout(700);
-    record('Order submitted after one MainButton click', mockSession?.status === 'submitted');
+    record("Order submitted from the review sheet's Submit", mockSession?.status === 'submitted');
 
     // Sheet should auto-close onSuccess. If not, the click below won't
     // resolve because the dialog overlay intercepts pointer events.

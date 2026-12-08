@@ -143,8 +143,10 @@ test("staff: submit today's order", async () => {
   await addToOrder(page, 'TOMATO', 4);
   await c.shot('add-milk', plus('MILK'), { taps: 2 });
   await addToOrder(page, 'MILK', 2);
-  await expect(mainButton(page)).toHaveAccessibleName(t('order.action.submitCount', { n: 3 }));
-  await c.tap('submit', mainButton(page));
+  await expect(mainButton(page)).toHaveAccessibleName(t('order.action.reviewCount', { n: 3 }));
+  // Owner 2026-12-08: the main button opens the review; the order is sent from there.
+  await c.tap('review', mainButton(page));
+  await c.tap('submit', sheet(page).getByRole('button', { name: t('order.action.submitOrder'), exact: true }));
   await expect(main(page).getByRole('status')).toContainText(t('order.status.submitted'));
   await c.shot('submitted', null);
 });
@@ -154,11 +156,12 @@ test('staff: withdraw an order', async () => {
   const c = card(page, 'staff-withdraw-order', 'staff', 'Withdraw an order');
   const withdraw = main(page).getByRole('button', { name: t('order.withdraw'), exact: true });
   await c.tap('withdraw', withdraw);
-  await expect(mainButton(page)).toHaveAccessibleName(t('order.action.submitCount', { n: 3 }));
+  await expect(mainButton(page)).toHaveAccessibleName(t('order.action.reviewCount', { n: 3 }));
   // The "submitted" toast from a moment ago would say the opposite.
   await c.shot('back-to-draft', null, { toasts: false });
   // Sent again for the manager's cards.
   await mainButton(page).click();
+  await sheet(page).getByRole('button', { name: t('order.action.submitOrder'), exact: true }).click();
   await expect(main(page).getByRole('status')).toContainText(t('order.status.submitted'));
   await dump(page, 'staff-resubmitted');
 });
@@ -191,7 +194,8 @@ test('staff: fix a rejected order and send it again', async () => {
     note: 'the reason is on the red banner; change the quantities',
   });
   await addToOrder(page, 'BEEF', 1);
-  await c.tap('submit-again', mainButton(page));
+  await c.tap('review-again', mainButton(page));
+  await c.tap('submit-again', sheet(page).getByRole('button', { name: t('order.action.submitOrder'), exact: true }));
   await expect(main(page).getByRole('status')).toContainText(t('order.status.submitted'));
   await c.shot('submitted', null);
 });

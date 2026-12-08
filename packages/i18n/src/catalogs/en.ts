@@ -1230,10 +1230,9 @@ export const en = {
   'order.toast.adjustFailed': "Couldn't save the change. Try again.",
   'order.toast.syncing': 'Still sending — tap Submit order again in a moment.',
   'order.action.submitOrder': 'Submit order',
-  'order.action.submitCount': 'Submit order ({n})',
+  'order.action.reviewCount': 'Review order ({n})',
   'order.action.submitting': 'Submitting…',
   'order.review.title': 'Review your order',
-  'order.review.view': 'View order',
   // UX-02 (2026-11-13): an empty draft offers the last sent order's lines.
   'order.repeatLast.action': 'Repeat last order',
   'order.repeatLast.hint':

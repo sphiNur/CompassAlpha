@@ -215,11 +215,13 @@ export function OrderPage() {
     for (const line of repeatFill) handleQtyChange(currentStoreId, line.skuId, line.qty);
   };
 
-  // The page's main button submits (simplification O1, 2026-11-13: one
-  // tap, owner approved). It used to open the review sheet, and Submit
-  // was a second tap inside it. The sheet stays as an optional look
-  // ("View order" under the list, with its own Submit), and a sent batch
-  // can be taken back from the toast or the receipt's banner (Withdraw).
+  // The page's main button opens the review sheet, and the order is
+  // submitted there, with the sheet's own Submit (owner 2026-12-08). From
+  // simplification O1 (2026-11-13) until then the button submitted in one
+  // tap and the sheet was an optional look ("View order" under the list):
+  // an order went out the moment the button was touched, unread. A sent
+  // batch can still be taken back from the toast or the receipt's banner
+  // (Withdraw).
   const canSubmit = sessionStatus === 'draft' || sessionStatus === 'rejected';
   const { submit, withdraw, handleSubmit } = useSubmitBatch({
     storeId: currentStoreId,
@@ -245,7 +247,7 @@ export function OrderPage() {
 
   const mainButtonText = submit.isPending
     ? i18n.t('order.action.submitting')
-    : i18n.t('order.action.submitCount', { n: selectedCount });
+    : i18n.t('order.action.reviewCount', { n: selectedCount });
 
   const viewingOtherBatch = otherBatch !== null;
   usePageMainButton(
@@ -253,12 +255,13 @@ export function OrderPage() {
     () => {
       if (!canSubmit || selectedCount === 0 || submit.isPending || viewingOtherBatch) return;
       if (!sessionQuery.data) return;
-      // Offline, handleSubmit says that submitting needs a network.
-      void handleSubmit();
+      // The sheet lists the order and submits it; offline, its Submit is
+      // off and says that submitting needs a network.
+      setReviewOpen(true);
     },
     {
       // RE-ORD-1 (2026-10-30): while another batch is shown read-only the
-      // button would still act on the current draft — tapping it submitted
+      // button would still act on the current draft — a tap acted on
       // a batch the user was not looking at. No main button there.
       visible: canSubmit && selectedCount > 0 && !sessionBlocked && !viewingOtherBatch,
       active: selectedCount > 0 && !submit.isPending && !sessionBlocked,
@@ -628,15 +631,6 @@ export function OrderPage() {
         />
       ) : null}
 
-      {/* O1: the review is an optional look now; the main button submits. */}
-      {canSubmit && selectedCount > 0 ? (
-        <div className="flex justify-center px-4 py-3">
-          <Button variant="ghost" onClick={() => setReviewOpen(true)}>
-            {i18n.t('order.review.view')}
-          </Button>
-        </div>
-      ) : null}
-
       {/* An in-page "Review order (N)" fallback used to live here, gated on
           `!getTg()` — "only outside Telegram, where there's no MainButton".
           Deleted 2026-07-30. It never rendered (getTg() is truthy in any
@@ -647,8 +641,9 @@ export function OrderPage() {
           twice. The other five sites that conflated SDK-present with
           inside-Telegram needed real fixes; this one needed deleting. */}
 
-      {/* Review sheet — an optional preview of what is being submitted
-          (O1), opened from "View order". Its footer submits, since the
+      {/* Review sheet — what is being submitted, opened by the page's main
+          button (owner 2026-12-08; the "View order" link that opened it
+          under the list went with that). Its footer submits, since the
           page's main button sits behind an open sheet. Tap-outside /
           swipe-down dismisses it. */}
       {/* Today's batches, reachable while drafting. Without this the count

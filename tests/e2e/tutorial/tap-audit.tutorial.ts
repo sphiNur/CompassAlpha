@@ -544,8 +544,11 @@ test('a draft order', async () => {
 
 test('the order submitted', async () => {
   const page = await phone('staff');
-  await expect(mainButton(page)).toHaveAccessibleName(t('order.action.submitCount', { n: 3 }));
+  await expect(mainButton(page)).toHaveAccessibleName(t('order.action.reviewCount', { n: 3 }));
   await mainButton(page).click();
+  await sheet(page)
+    .getByRole('button', { name: t('order.action.submitOrder'), exact: true })
+    .click();
   await expect(main(page).getByRole('status')).toContainText(t('order.status.submitted'));
   await audit('submitted', ['owner', 'manager', 'staff', 'purchaser', 'cashier']);
 });

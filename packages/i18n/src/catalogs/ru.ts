@@ -1165,10 +1165,9 @@ export const ru = {
   'order.toast.adjustFailed': 'Изменение не сохранилось. Попробуйте ещё раз.',
   'order.toast.syncing': 'Изменения ещё отправляются — нажмите «Отправить заказ» чуть позже.',
   'order.action.submitOrder': 'Отправить заказ',
-  'order.action.submitCount': 'Отправить заказ ({n})',
+  'order.action.reviewCount': 'Проверить заказ ({n})',
   'order.action.submitting': 'Отправляем…',
   'order.review.title': 'Проверьте заказ',
-  'order.review.view': 'Посмотреть заказ',
   // UX-02 (2026-11-13): an empty draft offers the last sent order's lines.
   'order.repeatLast.action': 'Повторить прошлый заказ',
   'order.repeatLast.hint':

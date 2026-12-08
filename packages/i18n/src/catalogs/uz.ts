@@ -1164,10 +1164,9 @@ export const uz = {
   'order.toast.adjustFailed': 'Oʻzgarish saqlanmadi. Qayta urinib koʻring.',
   'order.toast.syncing': 'Hali yuborilmoqda — birozdan soʻng «Buyurtmani yuborish»ni bosing.',
   'order.action.submitOrder': 'Buyurtmani yuborish',
-  'order.action.submitCount': 'Buyurtmani yuborish ({n})',
+  'order.action.reviewCount': 'Buyurtmani koʻrib chiqish ({n})',
   'order.action.submitting': 'Yuborilmoqda…',
   'order.review.title': 'Buyurtmani koʻrib chiqing',
-  'order.review.view': 'Buyurtmani koʻrish',
   // UX-02 (2026-11-13): an empty draft offers the last sent order's lines.
   'order.repeatLast.action': 'Oxirgi buyurtmani takrorlash',
   'order.repeatLast.hint':
