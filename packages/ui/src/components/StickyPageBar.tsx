@@ -2,8 +2,9 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { cn } from '../cn';
 
 /**
- * StickyPageBar — the page's sticky top strip: the SearchInput+ChipBar
- * on Order, the state switch on Approval, the run-date on Confirm/Run.
+ * StickyPageBar — the page's sticky top strip: the run-date on
+ * Confirm/Run, a sent order's way back. (Order's SearchInput+ChipBar was
+ * one until 2026-12-08, when the owner had it go with the page.)
  *
  * Owns the chrome that was copy-pasted verbatim into 4 pages: `sticky
  * top-0 z-[1]` + `border-b divider` + `bg-bg` + `px-4 py-2`.
