@@ -75,7 +75,7 @@ export { formatQty } from './formatQty';
 export type { DecimalRead } from './decimalText';
 export { SectionHeader } from './components/SectionHeader';
 export type { SectionHeaderProps } from './components/SectionHeader';
-export { StickyPageBar } from './components/StickyPageBar';
+export { PINNED_BAR_ATTR, StickyPageBar, usePinnedBarMark } from './components/StickyPageBar';
 export type { StickyPageBarProps } from './components/StickyPageBar';
 export { SectionLabel } from './components/SectionLabel';
 export type { SectionLabelProps } from './components/SectionLabel';

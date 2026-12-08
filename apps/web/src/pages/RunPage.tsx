@@ -42,6 +42,7 @@ import {
   Input,
   Sheet,
   useTapGuard,
+  usePinnedBarMark,
   SkeletonList,
 } from '@compass/ui';
 import { trpc } from '../lib/trpc';
@@ -338,6 +339,9 @@ export function RunPage() {
     () => pickActiveRun(runsQuery.data ?? [], { canAmend, selectedKey: selectedRunKey }),
     [runsQuery.data, canAmend, selectedRunKey],
   );
+  // The run line below is pinned while there is a run: nothing shows
+  // above it (see usePinnedBarMark).
+  usePinnedBarMark(!!activeRun);
   const runListState = runListGate(runsQuery);
   // DX-PFE-3: remember the run on screen so the next start can ask for it
   // without waiting for run.list (app/useWarmRunQueries).

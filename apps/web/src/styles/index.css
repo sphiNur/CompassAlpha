@@ -351,6 +351,22 @@
       display: none;
     }
   }
+  /* Owner 2026-12-08 ("the category bar floats over the list"): a page's
+     pinned bar stops at the foot of this veil, so rows that had passed
+     under the bar showed again above it, between the bar and the top of
+     the screen. On a page with a pinned bar (data-pinned-bar on <html>,
+     StickyPageBar in @compass/ui) the veil is the page colour all the
+     way: rows end at the bar's lower edge and nothing shows above it.
+     Not on a short screen, where the bar scrolls away with the page
+     (STICKY_BAR_SHORT_VIEWPORT). */
+  @media not all and (max-height: 500px) {
+    [data-pinned-bar] .app-top-veil {
+      background: var(--c-bg);
+    }
+    [data-pinned-bar] .app-top-veil::before {
+      display: none;
+    }
+  }
   /* The bottom (owner 2026-11-16, "the layers look wrong"): solid only
      under the capsule, over the phone's home strip, fading out by the
      capsule's middle. Above that the capsule's glass blurs the rows

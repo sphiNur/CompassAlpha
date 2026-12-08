@@ -41,6 +41,47 @@ export interface StickyPageBarProps {
 /** The CSS variable <main>'s scroll-padding-top reads (apps/web styles). */
 export const STICKY_BAR_HEIGHT_VAR = '--app-sticky-bar-h';
 
+/** On <html> while a page has a pinned bar (read by apps/web styles). */
+export const PINNED_BAR_ATTR = 'data-pinned-bar';
+
+type AttrRoot = Pick<HTMLElement, 'setAttribute' | 'removeAttribute'>;
+const pinnedBars = new WeakMap<AttrRoot, number>();
+
+/**
+ * Says on `root` that a pinned bar is on the page, until the returned
+ * function is called. Counted, so a page that mounts its bar before the
+ * previous page's bar is gone keeps the mark.
+ */
+export function markPinnedBar(root: AttrRoot): () => void {
+  pinnedBars.set(root, (pinnedBars.get(root) ?? 0) + 1);
+  root.setAttribute(PINNED_BAR_ATTR, '');
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    const left = (pinnedBars.get(root) ?? 1) - 1;
+    pinnedBars.set(root, left);
+    if (left <= 0) root.removeAttribute(PINNED_BAR_ATTR);
+  };
+}
+
+/**
+ * Owner 2026-12-08 ("the category bar floats over the list"): the page
+ * scrolls under the top of the screen (Shell's top inset), and a pinned
+ * bar stops below that inset, so rows that had passed under the bar came
+ * out again above it. While a pinned bar is on the page the app's top
+ * veil is solid (styles/index.css reads PINNED_BAR_ATTR): rows end at the
+ * bar's lower edge. Exported for a bar that is not a StickyPageBar;
+ * `active` is whether that bar is drawn.
+ */
+export function usePinnedBarMark(active = true) {
+  useEffect(() => {
+    const root = typeof document === 'undefined' ? null : document.documentElement;
+    if (!active || !root) return;
+    return markPinnedBar(root);
+  }, [active]);
+}
+
 /**
  * Review MWC-06 (modern-web-guidance: state-aware-sticky-headers): the
  * pinned bar is up to ~100 px tall on Order, and a row reached by
@@ -68,6 +109,7 @@ function usePublishHeight() {
 
 export function StickyPageBar({ children, direction = 'row', className }: StickyPageBarProps) {
   const ref = usePublishHeight();
+  usePinnedBarMark();
   return (
     <div
       ref={ref}
@@ -75,7 +117,9 @@ export function StickyPageBar({ children, direction = 'row', className }: Sticky
         // Owner 2026-11-16: glass (.app-glass-bar, tokens.css), so the
         // rows that pass under it show through blurred instead of meeting
         // an opaque band. top-0 is the scroller's padding edge, which is
-        // already below the top of the screen (<main>'s padding-top).
+        // already below the top of the screen (<main>'s padding-top);
+        // above it the top veil is solid while the bar is on the page
+        // (usePinnedBarMark).
         'app-glass-bar sticky top-0 z-[1] border-b border-[var(--c-divider)] px-4 py-2',
         // A11Y-1 (2026-10-31): on a short viewport (a phone at 200% zoom
         // is ~420 CSS px tall, or landscape) the bar scrolls away with the
