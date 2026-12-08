@@ -628,6 +628,9 @@ export function OrderPage() {
         )}
       </DataState>
 
+      {/* "Other items" was here, under the last product, until 2026-12-08;
+          it is above the catalog now (see there). */}
+
       {/* O1: the review is an optional look now; the main button submits. */}
       {canSubmit && selectedCount > 0 ? (
         <div className="flex justify-center px-4 py-3">
