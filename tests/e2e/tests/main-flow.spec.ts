@@ -167,9 +167,10 @@ test('place an order', async () => {
     'Quantity 2 kg — tap for quick amounts',
   );
 
-  // O1: the main button submits in one tap; the review is an optional look.
-  await expect(mainButton()).toHaveAccessibleName('Submit order (2)');
-  await main().getByRole('button', { name: 'View order' }).click();
+  // Owner 2026-12-08: the main button opens the review, and the order is
+  // submitted from there (from O1, 2026-11-13, it submitted in one tap).
+  await expect(mainButton()).toHaveAccessibleName('Review order (2)');
+  await mainButton().click();
   // 2026-11-05: the review is editable — each line has the list's stepper.
   const reviewLine = (sku: string) => sheet().getByRole('listitem').filter({ hasText: sku }).last();
   await expect(reviewLine('Apple').getByRole('button', { name: /^Quantity/ })).toHaveAccessibleName(
@@ -446,6 +447,7 @@ test('the next order shows what it should cost, and how it is usually paid', asy
   await add('Apple', 2);
   await add('Beef', 2);
   await mainButton().click();
+  await sheet().getByRole('button', { name: 'Submit order' }).click();
   await expect(main().getByRole('status')).toContainText('Submitted · awaiting review');
 
   await openTab(page, 'approve');

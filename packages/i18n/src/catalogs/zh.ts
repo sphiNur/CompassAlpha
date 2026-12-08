@@ -1037,10 +1037,9 @@ export const zh = {
   'order.toast.adjustFailed': '这次修改没保存上，再试一次。',
   'order.toast.syncing': '还在发送，稍等再点「提交订单」。',
   'order.action.submitOrder': '提交订单',
-  'order.action.submitCount': '提交订单（{n}）',
+  'order.action.reviewCount': '复核订单（{n}）',
   'order.action.submitting': '提交中…',
   'order.review.title': '复核订单',
-  'order.review.view': '查看订单',
   // UX-02 (2026-11-13): an empty draft offers the last sent order's lines.
   'order.repeatLast.action': '重复上次订单',
   'order.repeatLast.hint': '填入上次订单的商品和数量，提交前可以修改。',

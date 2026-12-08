@@ -41,7 +41,7 @@ export interface PageMainButtonState {
   /** Default 'check'. */
   icon: PageMainButtonIcon;
   /**
-   * A count the action carries ("Submit order (3)"), shown on the circle
+   * A count the action carries ("Review order (3)"), shown on the circle
    * as a corner badge like the nav's. The text still says it in full.
    */
   badge?: number;
