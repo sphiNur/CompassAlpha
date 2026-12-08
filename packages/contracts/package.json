@@ -5,14 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./businessDate": "./src/businessDate.ts",
-    "./home": "./src/home.ts",
     "./idempotency": "./src/idempotency.ts",
     "./limits": "./src/limits.ts",
     "./money": "./src/money.ts",
     "./quantity": "./src/quantity.ts",
-    "./startParam": "./src/startParam.ts",
-    "./uiVariant": "./src/uiVariant.ts",
     "./schemas/*": "./src/schemas/*.ts"
   },
   "scripts": {

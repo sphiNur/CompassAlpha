@@ -59,7 +59,9 @@ export function walk(dir: string, out: string[] = []): string[] {
  * and so did auth.signOut, through `trpc.auth.signOut`.
  */
 export function stripComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
 }
 
 /**
@@ -84,7 +86,9 @@ export function findUnusedKeys(
 ): { unused: string[]; dynamicPrefixes: string[] } {
   const blob = sources.map(stripComments).join('\n');
   // Every whole string literal ('a.b', "a.b", `a.b`).
-  const literals = new Set([...blob.matchAll(/(['"`])([a-z][a-zA-Z0-9._]*)\1/g)].map((m) => m[2]!));
+  const literals = new Set(
+    [...blob.matchAll(/(['"`])([a-z][a-zA-Z0-9._]*)\1/g)].map((m) => m[2]!),
+  );
   // A key reached via `i18n.t('some.prefix.' + x)` or
   // `i18n.t(`some.prefix.${x}`)` never appears literally.
   const dynamicPrefixes = [

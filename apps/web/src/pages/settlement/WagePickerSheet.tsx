@@ -120,11 +120,7 @@ function WageRoster({
   return (
     <div className="flex flex-col gap-3 py-2">
       <Field label={i18n.t('settlement.wages.roleFilter')}>
-        <Select
-          value={roleFilter}
-          data-testid="wage-role-filter"
-          onChange={(event) => setRoleFilter(event.currentTarget.value)}
-        >
+        <Select value={roleFilter} onChange={(event) => setRoleFilter(event.currentTarget.value)}>
           <option value="">{i18n.t('settlement.wages.allRoles')}</option>
           {roleOptions.map((role) => (
             <option key={role.id} value={role.id}>
@@ -169,11 +165,7 @@ function WageRoster({
           {shown.map((employee) => (
             <PickerRow
               key={employee.memberId}
-              label={
-                <span data-testid={`wage-employee-${employee.memberId}`}>
-                  {employee.displayName}
-                </span>
-              }
+              label={employee.displayName}
               hint={
                 employee.roles.length > 0
                   ? employee.roles

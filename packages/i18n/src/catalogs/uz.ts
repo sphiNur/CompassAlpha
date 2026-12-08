@@ -139,21 +139,6 @@ export const uz = {
   'nav.badge.inside': '{label}, ichida kutayotgan ishlar bor',
   'admin.store.createHint':
     'Standart rol va boshqa sozlamalarni doʻkon yaratilgandan keyin belgilash mumkin — roʻyxatdan ochib, «Sozlamalar» yorligʻiga oʻting.',
-  // P2-02 (2026-12): who is shown the second interface.
-  'admin.ui.storeNext': 'Ilovaning yangi koʻrinishi',
-  'admin.ui.storeNextHint':
-    'Shu doʻkonda ishlaydiganlar uchun. Xaridorlar va administratorlarga bittadan yoqiladi.',
-  'admin.ui.confirmStore': '{name} doʻkonidagi hammaga yangi koʻrinish koʻrsatilsinmi?',
-  'admin.ui.confirmStoreBody':
-    'Ular ilovani keyingi safar ochganda koʻradi. Har kim oʻzi eski koʻrinishga qaytishi mumkin.',
-  'admin.ui.turnOn': 'Yoqish',
-  'admin.ui.memberLabel': 'Ilova koʻrinishi',
-  'admin.ui.memberHint':
-    'Hech narsa tanlanmasa, doʻkon xodimlari oʻz doʻkoniga ergashadi, xaridorlar va administratorlar esa eski koʻrinishni koʻradi.',
-  'admin.ui.optionUnset': 'Tanlanmagan',
-  'admin.ui.optionNext': 'Yangi koʻrinish',
-  'admin.ui.optionClassic': 'Eski koʻrinish',
-  'admin.ui.saved': 'Saqlandi. Ilova keyingi safar ochilganda oʻzgaradi.',
   'admin.store.readOnlyBody':
     'Siz bu doʻkonni boshqarmaysiz. Sozlamalar koʻrinadi, lekin sizning hisobingizdan oʻzgartirilmaydi.',
   'admin.clone.title': 'Rollarni doʻkonga klonlash',
@@ -706,78 +691,6 @@ export const uz = {
     'Rolingizda buyurtma, tekshiruv, xarid yoki boshqa boʻlimlarga ruxsat yoʻq. Kerak boʻlsa, administratorga murojaat qiling.',
   'shell.offline.title': 'Internet yoʻq',
   'shell.offline.showDetails': 'Nima ishlaydi',
-  // P2-02 (2026-12): the second interface, built beside the present one.
-  'next.placeholder.title': 'Yangi koʻrinish hali tayyor emas',
-  'next.placeholder.body':
-    'U hali tayyorlanmoqda, bu yerda hozircha qiladigan ish yoʻq. Ishlash uchun eski koʻrinishga qayting.',
-  'next.backToClassic': 'Eski koʻrinishga qaytish',
-  // P2-03 (2026-12): its frame: the bottom bar and the first line of every screen.
-  'next.bar.aria': 'Boʻlimlar',
-  'next.bar.today': 'Bugun',
-  'next.bar.order': 'Buyurtma',
-  'next.bar.approve': 'Tekshiruv',
-  'next.bar.buy': 'Xarid',
-  'next.bar.receive': 'Qabul',
-  'next.bar.buyHistory': 'Tarix',
-  'next.bar.reports': 'Hisobotlar',
-  'next.bar.admin': 'Admin',
-  'next.bar.more': 'Yana',
-  'next.bar.me': 'Men',
-  'next.header.back': 'Orqaga',
-  'next.header.changeStore': 'Doʻkon: {name}. Boshqasini tanlash',
-  'next.header.pickStore': 'Doʻkonni tanlang',
-  'next.header.notSent': 'Hali yuborilmagan: {n}',
-  'next.header.notSentHeld': 'Yuborib boʻlmadi: {n}',
-  'next.header.me': 'Men va sozlamalar',
-  'next.refused': 'Bu sahifani bu yerda ochib boʻlmaydi.',
-  // P2-04 (2026-12): the words its components say themselves.
-  'next.kit.less': 'Kamroq: {name}',
-  'next.kit.more': 'Koʻproq: {name}',
-  'next.kit.qtyOf': 'Miqdor: {name}',
-  'next.kit.noAmount': 'Summa koʻrsatilmaydi',
-  'next.kit.noQty': 'Miqdor yoʻq',
-  'next.kit.loading': 'Yuklanmoqda',
-  'next.kit.slow': 'Aloqa sekin. Hali yuklanmoqda.',
-  'next.kit.offline': 'Aloqa yoʻq. Bu oxirgi maʼlumot.',
-  'next.kit.offlineSince': 'Aloqa yoʻq · maʼlumot {time} holatiga',
-  'next.kit.failed': 'Yuklab boʻlmadi.',
-  'next.kit.failedCode': 'Administrator uchun kod: {code}',
-  // P2-05 (2026-12): what waits for the person (Today, the numbers on the bar), the Me page and the list of changes not sent.
-  'next.waiting': 'Kutmoqda: {n}',
-  'next.today.count': 'Sizni kutmoqda: {n}',
-  'next.today.empty.title': 'Hozir sizni hech narsa kutmayapti',
-  'next.today.empty.body':
-    'Tekshiriladigan buyurtmalar, qabul qilinadigan mahsulot va kun yakuni shu yerda chiqadi.',
-  'next.todo.approve': 'Buyurtmani tekshirish: {store}',
-  'next.todo.approve.detail': '{date} · mahsulotlar: {lines}',
-  'next.todo.receive': 'Mahsulotni qabul qilish: {store}',
-  'next.todo.receive.detail': '{date} xaridi · mahsulotlar: {lines}',
-  'next.todo.purchase': '{date} xaridi',
-  'next.todo.purchase.planned': 'Rejalashtirilgan, boshlanmagan',
-  'next.todo.purchase.purchasing': 'Xarid qilinmoqda',
-  'next.todo.purchase.delivering': 'Doʻkonlarga yetkazilmoqda',
-  'next.todo.purchase.amending': 'Tuzatilmoqda',
-  'next.todo.buy': 'Xaridni boshlash',
-  'next.todo.buy.detail': 'Tekshirilgan buyurtmalar: {orders} · doʻkonlar: {stores}',
-  'next.todo.dayclose': 'Kun yakuni: {store}',
-  'next.todo.enroll': 'Yuz suratlarini tekshirish: {store}',
-  'next.todo.enroll.detail': 'Kutayotganlar: {people}',
-  'next.me.stores': 'Doʻkonlar',
-  'next.me.look': 'Koʻrinish',
-  'next.me.look.system': 'Telefondagidek',
-  'next.me.look.light': 'Yorugʻ',
-  'next.me.look.dark': 'Qorongʻi',
-  'next.me.notSent': 'Yuborilmagan oʻzgarishlar',
-  'next.me.notSent.none': 'Bu telefondagi hammasi yuborilgan.',
-  'next.me.notSent.open': 'Har birini koʻrsatish',
-  'next.me.version': 'Interfeys versiyasi',
-  'next.me.version.body': 'Siz yangi koʻrinishni sinayapsiz. Eskisida barcha sahifalar bor.',
-  'next.me.about': 'Ilova haqida',
-  'next.sync.waiting': 'Yuborilishini kutmoqda',
-  'next.sync.held': 'Yuborib boʻlmadi',
-  'next.sync.heldNote': 'Bular endi oʻzi yuborilmaydi. Qayta urinib koʻring yoki oʻchiring.',
-  'next.sync.orderChange': 'Buyurtmadagi oʻzgarish',
-  'next.sync.title': 'Yuborilmagan',
   'shell.pageNotLoaded.title': 'Bu sahifa hali yuklanmagan',
   'shell.pageNotLoaded.body':
     'Ochish uchun internet kerak. Internet qaytganda oʻzi yuklanadi yoki «Qayta urinish»ni bosing.',
@@ -1093,10 +1006,6 @@ export const uz = {
   'admin.errors.bindingNotFound': 'Bu rol allaqachon olib tashlangan. Sahifani yangilang.',
   'admin.errors.slugTaken': 'Bu qisqa kod allaqachon band.',
   'admin.errors.codeTaken': 'Bu kod allaqachon band.',
-  'admin.errors.categoryRequired': 'Kategoriyani tanlang.',
-  'admin.errors.unitInUse':
-    'Birlikni endi oʻzgartirib boʻlmaydi: buyurtma, xarid, retsept yoki ombor bu mahsulotni shu birlikda hisoblagan. Boshqa birlik uchun yangi mahsulot qoʻshing.',
-  'admin.skus.noCategory': 'Kategoriyasiz ({n})',
   'admin.errors.invalidExpiresAt': 'Amal qilish muddati kelajakdagi toʻgʻri sana boʻlishi kerak.',
   'admin.errors.cannotLeaveZeroStores': 'Aʼzo kamida bitta doʻkonga biriktirilgan boʻlishi shart.',
   'admin.errors.cannotRemoveLastAdmin':
@@ -1247,16 +1156,6 @@ export const uz = {
     'Avval joriy qoralamani yuboring yoki tozalang, keyin bu partiyani tahrirlash yoki qaytarib olish uchun qayting.',
   'order.receipt.submittedItems': 'Siz yuborgan mahsulotlar',
   'order.withdraw': 'Qaytarib olish',
-  'order.editSent.action': 'Qoʻshish yoki oʻzgartirish',
-  'order.editSent.hint':
-    'Hali hech kim tekshirishni boshlamagan. Buyurtmani qaytarib olmasdan oʻzgartirish mumkin.',
-  'order.editSent.banner.title': 'Yuborilgan buyurtma oʻzgartirilmoqda',
-  'order.editSent.banner.body':
-    'Har bir oʻzgarish darhol saqlanadi. Tekshiruvchi tekshirishni boshlagach, buyurtmani bu yerda oʻzgartirib boʻlmaydi.',
-  'order.editSent.done': 'Tayyor',
-  'order.editSent.closed':
-    'Tekshiruvchi tekshirishni boshladi, buyurtmani endi oʻzgartirib boʻlmaydi.',
-  'order.editSent.empty': 'Yuborilgan buyurtmada kamida bitta mahsulot qolishi kerak.',
   'order.toast.submitted': 'Buyurtma yuborildi ✓',
   'order.toast.submitFailedNetwork':
     'Internet yoʻq — buyurtma yuborilmadi. Internet qaytgach, «Buyurtmani yuborish»ni yana bosing.',
@@ -1403,8 +1302,6 @@ export const uz = {
     'Sizda buyurtmalarni arxivlash ruxsati yoʻq. Kerak boʻlsa, doʻkon boshqaruvchisidan ruxsat soʻrang.',
   'order.errors.cannotEditOthersLine': 'Boshqa odam qoʻshgan mahsulotni tahrirlab boʻlmaydi.',
   'order.errors.emptyOrder': 'Yuborishdan oldin kamida bitta mahsulot qoʻshing.',
-  'order.errors.sentOrderEmpty':
-    'Yuborilgan buyurtmada kamida bitta mahsulot qolishi kerak. Hech narsa kerak boʻlmasa, buyurtmani qaytarib oling.',
   'order.errors.cannotClaim':
     'Sizda buyurtmalarni tekshirish ruxsati yoʻq. Kerak boʻlsa, doʻkon boshqaruvchisidan ruxsat soʻrang.',
   // M3.37 (2026-05-19, Wave2 #5)
@@ -1499,10 +1396,7 @@ export const uz = {
   'run.view.perCategory': 'Kategoriya boʻyicha',
   'run.view.uncategorized': 'Kategoriyasiz',
   'run.preview.estimateTitle': 'Taxminiy hisob',
-  'run.preview.cashAbout': 'Naqd taxminan {money}',
-  'run.preview.transferAbout': 'Oʻtkazma taxminan {money}',
-  'run.preview.estimateBasis':
-    'Taxminiy hisob: har bir mahsulot oxirgi narxi va oxirgi toʻlov usuli boʻyicha. Transport va bozor yigʻimlari kirmagan.',
+  'run.preview.coverage': 'Narxi bor {known}/{total} · kamida {money}',
   'run.preview.noSupplierCount': 'Rastasiz: {n}',
   'run.preview.filterMatch': '{total} tadan {n} ta',
   'run.share.line': '{name}: {qty}',
@@ -1678,8 +1572,6 @@ export const uz = {
     'masalan, Oshpaz qoʻngʻiroq qildi / Bozorda chegirma / Sotuvchi bonusi',
   'run.action.addItem.save': 'Saqlash',
   'run.label.addedByPurchaser': 'Xaridor xarid davomida qoʻshgan',
-  'run.label.orderedQty': 'buyurtma {qty}',
-  'run.label.boughtOverOrder': 'Buyurtmadan koʻp',
   'run.confirm.finish.addedCount': 'Buyurtmadan tashqari {n} ta mahsulot qoʻshildi',
   'run.toast.itemAdded': 'Mahsulot qoʻshildi',
   'run.toast.couldNotAddItem': 'Mahsulotni qoʻshib boʻlmadi. Qayta urinib koʻring.',
@@ -1714,11 +1606,6 @@ export const uz = {
     'Qabulda muammo boʻlgan mahsulot: {n} ta; taxminan {amount} {currency} qabul qilinmagan. Doʻkon hisoblari hali ham taqsimlangan miqdor boʻyicha.',
   'run.confirm.finish.receiptIssueLine': '{sku} · {store}: qabul {received}/{qty}',
   'run.confirm.finish.receiptIssuesMore': '…yana {n} ta',
-  'run.confirm.finish.overbought':
-    'Buyurtmadan koʻp olingan mahsulot: {n} ta; taxminan {amount} {currency} ortiqcha. Ortiqchasini hech kim maʼqullamagan.',
-  'run.confirm.finish.overboughtCount':
-    'Buyurtmadan koʻp olingan mahsulot: {n} ta. Ortiqchasini hech kim maʼqullamagan.',
-  'run.confirm.finish.overboughtLine': '{sku}: buyurtma {ordered}, olindi {bought}',
   'run.errors.expenseIdTaken':
     'Bu xarajat boshqa xaridda yozilgan. Uni yangi xarajat sifatida qayta qoʻshing.',
   'run.errors.expenseLabelRequired': 'Nomini kiriting.',
@@ -1773,7 +1660,7 @@ export const uz = {
     'Mahsulotni «kutilmoqda»ga qaytaradi va qayta yozsa boʻladi. Asl yozuv auditda qoladi. Faqat hech bir doʻkon qabul qilmagan boʻlsa.',
   'run.confirm.undoPurchase.bodyAdded':
     'Bu mahsulot xarid paytida qoʻshilgan; ortga qaytarilsa, u xariddan olib tashlanadi. Asl yozuv auditda qoladi. Faqat hech bir doʻkon qabul qilmagan boʻlsa.',
-  'run.label.reasonForChange': 'Oʻzgarish sababi (ixtiyoriy)',
+  'run.label.reasonForChange': 'Oʻzgarish sababi',
   'run.label.itemsTotal': 'Mahsulotlar jami',
   'run.label.reasonPlaceholder': 'masalan, chekdagi narxni notoʻgʻri oʻqibman',
   'run.toast.runPlanned': 'Xarid rejalashtirildi',
@@ -1916,10 +1803,12 @@ export const uz = {
   'run.errors.notPurchasing': 'Xarid bosqichida emas.',
   'run.errors.deliveryAlreadyProgressed':
     'Ortga qaytarib boʻlmaydi — bir doʻkon allaqachon qabul qilgan.',
+  'run.errors.reviseReasonRequired': 'Nima oʻzgarganini yozing.',
 
   // ── 12. Confirm page ───────────────────────────────────────────
   'confirm.empty.noItems': 'Bu doʻkon uchun mahsulot yoʻq',
   'confirm.empty.nothingToConfirm': 'Qabul qilinadigan narsa yoʻq',
+  'confirm.runOnDate': 'Xarid {date}',
   'confirm.confirmStore': 'Qabulni tasdiqlash',
   'confirm.progress': 'Tekshirildi {done}/{total}',
   'confirm.markAllOk': 'Hammasi yaxshi',
@@ -2360,8 +2249,6 @@ export const uz = {
   'confirm.issue.receivedQtyNotShort':
     '{max} — bu hammasi, «Yaxshi»ni tanlang; kamomad boʻlsa {max} dan kam kiriting.',
   'confirm.receivedOf': 'qabul qilindi {received} / {qty} {unit}',
-  'confirm.line.ordered': 'buyurtma {qty}',
-  'confirm.line.notOrdered': 'buyurtma qilinmagan',
   'confirm.receivedPlusAmend':
     'qabul qilindi {received} + tuzatishda {added} = {total} / {qty} {unit}',
   'confirm.issue.photoOf': '{name}: muammo surati',
@@ -2490,12 +2377,6 @@ export const uz = {
   'ops.audit.s.storeCreate': '{actor} {store} doʻkonini yaratdi',
   'ops.audit.s.storeUpdate': '{actor} {store} doʻkonini tahrirladi',
   'ops.audit.s.storeArchive': '{actor} {store} doʻkonini arxivladi',
-  'ops.audit.s.uiStoreNext': '{actor} {store} doʻkoniga yangi koʻrinishni yoqdi',
-  'ops.audit.s.uiStoreClassic': '{actor} {store} doʻkonini eski koʻrinishga qaytardi',
-  'ops.audit.s.uiMemberNext': '{actor} {member}ga yangi koʻrinishni yoqdi',
-  'ops.audit.s.uiMemberClassic': '{actor} {member}ga eski koʻrinishni belgiladi',
-  'ops.audit.s.uiMemberUnset': '{actor} {member}ning koʻrinish tanlovini bekor qildi',
-  'ops.audit.s.uiSelfClassic': '{actor} eski koʻrinishga qaytdi',
   'ops.audit.s.storeCloneRoles': '{actor} {store} doʻkoniga rollarni nusxaladi',
   'ops.audit.s.catalogCreate': '{actor} «{name}»ni yaratdi',
   'ops.audit.s.catalogImport': '{actor} boshqa ish maydonidan {n} ta mahsulot import qildi',
@@ -2605,8 +2486,6 @@ export const uz = {
   'order.banner.recalled.title': 'Xaridor yetkazishni qaytarib oldi · qayta yetkazilishini kuting',
   'order.banner.checked.title': 'Tovar qabul qilindi',
   'run.history.supplier': 'Yetkazib beruvchi: {name}',
-  'run.history.orderedQty': 'buyurtma {qty}',
-  'run.history.notOrdered': 'buyurtma qilinmagan',
   'run.history.receiptOf': 'Chek surati: {item}',
   'run.history.expensesHeading': 'Xarajatlar',
   'run.history.noStoreExpenses': 'Bu xaridda ushbu doʻkon uchun xarajat yoʻq',
@@ -3262,7 +3141,7 @@ export const uz = {
     'Yetkazib berish boshlandi, roʻyxatni hozir oʻzgartirib boʻlmaydi. Hali hech bir doʻkon tovarni olmagan boʻlsa, avval xaridga qayting.',
   // Owner 2026-11-23: tab groups, the receiving record, the settlement page's history link.
   'nav.group.orders': 'Buyurtmalar',
-  'nav.short.group.orders': 'Buyurtma',
+  'nav.short.group.orders': 'Buyurtmalar',
   'nav.group.switchAria': 'Boʻlim sahifasi',
   'confirm.records.title': 'Qabul tarixi',
   'confirm.records.hint': 'Doʻkon soʻnggi ikki haftada qabul qilgan mahsulotlar.',

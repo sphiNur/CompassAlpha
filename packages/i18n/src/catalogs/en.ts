@@ -151,21 +151,6 @@ export const en = {
   'nav.badge.inside': '{label}, something inside is waiting',
   'admin.store.createHint':
     'You can set the default role and other settings after the store is created — open it from the list and switch to the Settings tab.',
-  // P2-02 (2026-12): who is shown the second interface.
-  'admin.ui.storeNext': 'New look of the app',
-  'admin.ui.storeNextHint':
-    'For the people who work in this store. Purchasers and admins are switched one by one.',
-  'admin.ui.confirmStore': 'Show the new look to everyone at {name}?',
-  'admin.ui.confirmStoreBody':
-    'They see it the next time they open the app. Each of them can go back to the old look on their own.',
-  'admin.ui.turnOn': 'Turn on',
-  'admin.ui.memberLabel': 'Look of the app',
-  'admin.ui.memberHint':
-    'With nothing chosen, store staff follow their store, and purchasers and admins see the old look.',
-  'admin.ui.optionUnset': 'Not chosen',
-  'admin.ui.optionNext': 'New look',
-  'admin.ui.optionClassic': 'Old look',
-  'admin.ui.saved': 'Saved. It shows the next time the app is opened.',
   'admin.store.readOnlyBody':
     "You don't administer this store. Settings are visible but can't be changed from your account.",
   'admin.clone.title': 'Copy people and roles from another store',
@@ -756,77 +741,6 @@ export const en = {
     'Your role has no access to ordering, approvals, purchasing or any other section. Ask an admin if you need it.',
   'shell.offline.title': 'You are offline',
   'shell.offline.showDetails': 'What works',
-  // P2-02 (2026-12): the second interface, built beside the present one.
-  'next.placeholder.title': 'The new look is not ready yet',
-  'next.placeholder.body':
-    'It is still being built, and there is nothing to do here yet. Go back to the old look to work.',
-  'next.backToClassic': 'Back to the old look',
-  // P2-03 (2026-12): its frame: the bottom bar and the first line of every screen.
-  'next.bar.aria': 'Sections',
-  'next.bar.today': 'Today',
-  'next.bar.order': 'Order',
-  'next.bar.approve': 'Review',
-  'next.bar.buy': 'Buying',
-  'next.bar.receive': 'Receive',
-  'next.bar.buyHistory': 'History',
-  'next.bar.reports': 'Reports',
-  'next.bar.admin': 'Admin',
-  'next.bar.more': 'More',
-  'next.bar.me': 'Me',
-  'next.header.back': 'Back',
-  'next.header.changeStore': 'Store: {name}. Choose another',
-  'next.header.pickStore': 'Choose a store',
-  'next.header.notSent': 'Not sent yet: {n}',
-  'next.header.notSentHeld': 'Could not be sent: {n}',
-  'next.header.me': 'Me and settings',
-  'next.refused': 'That page cannot be opened here.',
-  // P2-04 (2026-12): the words its components say themselves.
-  'next.kit.less': 'Less: {name}',
-  'next.kit.more': 'More: {name}',
-  'next.kit.qtyOf': 'Quantity: {name}',
-  'next.kit.noAmount': 'Amount not shown',
-  'next.kit.noQty': 'No quantity',
-  'next.kit.loading': 'Loading',
-  'next.kit.slow': 'The connection is slow. Still loading.',
-  'next.kit.offline': 'No connection. This is the last data.',
-  'next.kit.offlineSince': 'No connection · data from {time}',
-  'next.kit.failed': 'This could not be loaded.',
-  'next.kit.failedCode': 'Code for the administrator: {code}',
-  // P2-05 (2026-12): what waits for the person (Today, the numbers on the bar), the Me page and the list of changes not sent.
-  'next.waiting': 'Waiting: {n}',
-  'next.today.count': 'Waiting for you: {n}',
-  'next.today.empty.title': 'Nothing is waiting for you',
-  'next.today.empty.body': 'Orders to review, goods to receive and the daily close appear here.',
-  'next.todo.approve': 'Review the order: {store}',
-  'next.todo.approve.detail': '{date} · products: {lines}',
-  'next.todo.receive': 'Receive the goods: {store}',
-  'next.todo.receive.detail': 'Purchase of {date} · products: {lines}',
-  'next.todo.purchase': 'Purchase of {date}',
-  'next.todo.purchase.planned': 'Planned, not started',
-  'next.todo.purchase.purchasing': 'Buying is under way',
-  'next.todo.purchase.delivering': 'Being delivered to the stores',
-  'next.todo.purchase.amending': 'Being corrected',
-  'next.todo.buy': 'Start the purchase',
-  'next.todo.buy.detail': 'Reviewed orders: {orders} · stores: {stores}',
-  'next.todo.dayclose': 'Daily close: {store}',
-  'next.todo.enroll': 'Check the face photos: {store}',
-  'next.todo.enroll.detail': 'People waiting: {people}',
-  'next.me.stores': 'Stores',
-  'next.me.look': 'Look',
-  'next.me.look.system': 'As the phone',
-  'next.me.look.light': 'Light',
-  'next.me.look.dark': 'Dark',
-  'next.me.notSent': 'Changes not sent yet',
-  'next.me.notSent.none': 'Everything on this phone has been sent.',
-  'next.me.notSent.open': 'Show each one',
-  'next.me.version': 'Interface version',
-  'next.me.version.body': 'You are trying the new look. The old one has every page.',
-  'next.me.about': 'About',
-  'next.sync.waiting': 'On its way',
-  'next.sync.held': 'Could not be sent',
-  'next.sync.heldNote': 'These are no longer tried on their own. Try again, or discard them.',
-  'next.sync.orderChange': 'Change to an order',
-  'next.sync.title': 'Not sent yet',
   'shell.pageNotLoaded.title': 'This page has not downloaded yet',
   'shell.pageNotLoaded.body':
     'It needs a connection to open. It loads by itself once you are online, or tap Retry.',
@@ -1145,10 +1059,6 @@ export const en = {
   'admin.errors.bindingNotFound': 'This role was already taken away. Refresh to check.',
   'admin.errors.slugTaken': 'That short code is already in use.',
   'admin.errors.codeTaken': 'That code is already in use.',
-  'admin.errors.categoryRequired': 'Choose a category.',
-  'admin.errors.unitInUse':
-    'The unit can no longer be changed: orders, purchases, recipes or stock already count this product in it. For another unit, add a new product.',
-  'admin.skus.noCategory': 'No category ({n})',
   'admin.errors.invalidExpiresAt': 'Expiry must be a valid future date and time.',
   'admin.errors.cannotLeaveZeroStores': 'A member must remain assigned to at least one store.',
   'admin.errors.cannotRemoveLastAdmin':
@@ -1312,14 +1222,6 @@ export const en = {
     'Submit or clear the current draft first, then come back to edit or withdraw this batch.',
   'order.receipt.submittedItems': 'Items you submitted',
   'order.withdraw': 'Withdraw',
-  'order.editSent.action': 'Add or change items',
-  'order.editSent.hint': 'No one has started reviewing it yet. You can change it without withdrawing it.',
-  'order.editSent.banner.title': 'Changing a sent order',
-  'order.editSent.banner.body':
-    'Each change is saved as you make it. Once a reviewer starts on the order, it can no longer be changed here.',
-  'order.editSent.done': 'Done',
-  'order.editSent.closed': 'A reviewer has started on this order, so it can no longer be changed.',
-  'order.editSent.empty': 'A sent order needs at least one item.',
   'order.toast.submitted': 'Order submitted ✓',
   'order.toast.submitFailedNetwork':
     "Order not submitted — no connection. Tap Submit order again once you're online.",
@@ -1466,8 +1368,6 @@ export const en = {
     "You don't have permission to archive orders. Ask your store manager for access.",
   'order.errors.cannotEditOthersLine': "You can't edit an item someone else added.",
   'order.errors.emptyOrder': 'Add at least one item before submitting.',
-  'order.errors.sentOrderEmpty':
-    'A sent order needs at least one item. If nothing is needed any more, withdraw the order.',
   'order.errors.cannotClaim':
     "You don't have permission to review orders. Ask your store manager for access.",
   // M3.37 (2026-05-19, Wave2 #5): MarkExtraStatus guard rails.
@@ -1567,10 +1467,7 @@ export const en = {
   'run.view.perCategory': 'Per category',
   'run.view.uncategorized': 'Uncategorized',
   'run.preview.estimateTitle': 'Estimate',
-  'run.preview.cashAbout': 'Cash about {money}',
-  'run.preview.transferAbout': 'Transfer about {money}',
-  'run.preview.estimateBasis':
-    'An estimate: each product at its last price, paid the way it was last paid. Transport and market fees are not included.',
+  'run.preview.coverage': 'Priced {known}/{total} · at least {money}',
   'run.preview.noSupplierCount': 'No stall: {n}',
   'run.preview.filterMatch': '{n} of {total} shown',
   // The text a purchaser pastes into a chat (runs/lib/shareText.ts); its
@@ -1754,8 +1651,6 @@ export const en = {
   'run.action.addItem.reasonPlaceholder': 'e.g. Chef call-in / Market deal / Stall freebie',
   'run.action.addItem.save': 'Save addition',
   'run.label.addedByPurchaser': 'Added by purchaser mid-run',
-  'run.label.orderedQty': 'ordered {qty}',
-  'run.label.boughtOverOrder': 'More than ordered',
   'run.confirm.finish.addedCount':
     '{n, plural, one {# item} other {# items}} added beyond the original order',
   'run.toast.itemAdded': 'Item added to the run',
@@ -1792,11 +1687,6 @@ export const en = {
     '{n, plural, one {# item was} other {# items were}} received with a problem; about {amount} {currency} was not received. Store bills still charge the split quantities.',
   'run.confirm.finish.receiptIssueLine': '{sku} · {store}: received {received}/{qty}',
   'run.confirm.finish.receiptIssuesMore': '…and {n} more',
-  'run.confirm.finish.overbought':
-    '{n, plural, one {# item was} other {# items were}} bought over the order, about {amount} {currency} more. The extra was not approved by anyone.',
-  'run.confirm.finish.overboughtCount':
-    '{n, plural, one {# item was} other {# items were}} bought over the order. The extra was not approved by anyone.',
-  'run.confirm.finish.overboughtLine': '{sku}: ordered {ordered}, bought {bought}',
   'run.errors.expenseIdTaken':
     'This expense is already recorded on another run. Add it again as a new expense.',
   'run.errors.expenseLabelRequired': 'A description is required.',
@@ -1859,7 +1749,7 @@ export const en = {
     'Reverts this product back to pending so it can be re-recorded. The original purchase record stays in the audit log. Allowed only if no store has received delivery yet.',
   'run.confirm.undoPurchase.bodyAdded':
     'This item was added during purchasing; undoing removes the row from the run. The original purchase record stays in the audit log. Allowed only if no store has received delivery yet.',
-  'run.label.reasonForChange': 'Reason for change (optional)',
+  'run.label.reasonForChange': 'Reason for change',
   'run.label.itemsTotal': 'Goods total',
   'run.label.reasonPlaceholder': 'e.g. price misread on the receipt',
   'run.toast.runPlanned': 'Run planned',
@@ -2002,10 +1892,12 @@ export const en = {
   'run.errors.alreadyConfirmed': 'Cannot recall — store has already confirmed receipt.',
   'run.errors.notPurchasing': 'Run is not in the purchasing phase.',
   'run.errors.deliveryAlreadyProgressed': 'Cannot undo — a store has already received delivery.',
+  'run.errors.reviseReasonRequired': 'Please describe what changed.',
 
   // ── 12. Confirm page (delivery acceptance) ──────────────────────
   'confirm.empty.noItems': 'No items for this store',
   'confirm.empty.nothingToConfirm': 'Nothing to receive',
+  'confirm.runOnDate': 'Run {date}',
   'confirm.confirmStore': 'Confirm receipt',
   // 2026-07-30 (flow review): receiving used to open with every line
   // pre-ticked "ok" and the confirm button already live. These three carry
@@ -2474,8 +2366,6 @@ export const en = {
   'confirm.issue.receivedQtyNotShort':
     '{max} is everything — choose "OK"; for a shortfall enter less than {max}.',
   'confirm.receivedOf': 'received {received} / {qty} {unit}',
-  'confirm.line.ordered': 'ordered {qty}',
-  'confirm.line.notOrdered': 'not ordered',
   'confirm.receivedPlusAmend':
     'received {received} + added in a correction {added} = {total} / {qty} {unit}',
   'confirm.issue.photoOf': 'Problem photo for {name}',
@@ -2606,12 +2496,6 @@ export const en = {
   'ops.audit.s.storeCreate': '{actor} created store {store}',
   'ops.audit.s.storeUpdate': '{actor} edited store {store}',
   'ops.audit.s.storeArchive': '{actor} archived store {store}',
-  'ops.audit.s.uiStoreNext': '{actor} turned on the new look for {store}',
-  'ops.audit.s.uiStoreClassic': '{actor} put {store} back on the old look',
-  'ops.audit.s.uiMemberNext': '{actor} turned on the new look for {member}',
-  'ops.audit.s.uiMemberClassic': '{actor} set the old look for {member}',
-  'ops.audit.s.uiMemberUnset': '{actor} cleared the choice of look for {member}',
-  'ops.audit.s.uiSelfClassic': '{actor} went back to the old look',
   'ops.audit.s.storeCloneRoles': '{actor} copied roles into {store}',
   'ops.audit.s.catalogCreate': '{actor} created "{name}"',
   'ops.audit.s.catalogImport':
@@ -2724,8 +2608,6 @@ export const en = {
     'The purchaser recalled the delivery · wait until it is delivered again',
   'order.banner.checked.title': 'Goods checked',
   'run.history.supplier': 'From {name}',
-  'run.history.orderedQty': 'ordered {qty}',
-  'run.history.notOrdered': 'not ordered',
   'run.history.receiptOf': 'Receipt photo: {item}',
   'run.history.expensesHeading': 'Expenses',
   'run.history.noStoreExpenses': 'No expenses for this store on this run',

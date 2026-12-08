@@ -39,13 +39,12 @@ describe('WALK-03: the bottom nav taps as 44', () => {
 });
 
 /**
- * 2026-12: on a page with a main button, the button is a line of its own
- * over the capsule, as wide as the dock, with its words on it; the capsule
- * keeps the row under it, every item with its word. (From 2026-11-14 the
- * button was a circle at the end of the capsule's row and only the open
- * item had a word.)
+ * Owner, 2026-11-14: on a page with a main button, the button and the
+ * capsule share one row (the dock, Shell.tsx / index.css): the capsule
+ * with icons and words on the left, the button on the right as a circle in a capsule of the nav's
+ * glass, 8px between and at the ends.
  */
-describe('the main button over the nav row', () => {
+describe('the main button on the nav row', () => {
   const shellSrc = readFileSync(join(import.meta.dir, '..', 'Shell.tsx'), 'utf8');
   const buttonSrc = readFileSync(
     join(import.meta.dir, '..', 'shell', 'PageMainButton.tsx'),
@@ -61,93 +60,62 @@ describe('the main button over the nav row', () => {
     return at < 0 ? '' : appCss.slice(at, appCss.indexOf('}', at));
   };
 
-  test('every item shows its word, with or without the main button', () => {
+  test('beside the button the capsule fills the row; only the open item shows its word', () => {
+    // Owner 2026-11-17: the open item is icon + word, the others icons, the
+    // same with or without the main button.
     expect(appCss).not.toMatch(
       /\[data-main-button\] \.app-dock\[data-nav\] \.app-nav(-item|-label)? \{/,
     );
     expect(rule('  .app-nav')).toMatch(/flex: 1 1 auto;/);
-    // Not behind `active ?`: the word is drawn for every item.
-    expect(navSrc).not.toMatch(/\{active \? \(\s*<span className="app-nav-label/);
-    expect(navSrc).toMatch(/<span className="app-nav-label [^"]*">\{short\}<\/span>/);
-    // The items share the capsule evenly.
-    expect(rule('  .app-nav-item')).toMatch(/flex: 1 1 0;/);
+    expect(navSrc).toMatch(/\{active \? \(\s*<span className="app-nav-label/);
   });
 
-  test('a word is one line, sized to its item, never under 10px', () => {
-    expect(appCss).toMatch(
-      /\.app-nav-label \{\s*max-width: 100%;\s*overflow: hidden;\s*white-space: nowrap;\s*text-overflow: ellipsis;/,
-    );
-    expect(appCss).toMatch(
-      /font-size: clamp\(0\.625rem, calc\(100cqi \/ var\(--app-nav-items, 5\) \/ 5\.8\), 0\.75rem\);/,
-    );
-    expect(navSrc).toMatch(/'--app-nav-items': itemCount,/);
-  });
-
-  test('the words fit: ten letters at the smallest size in a 360px phone with five items and a tool', () => {
-    const gap = remPx('--app-dock-gap');
-    const inset = px('--app-nav-inset-x');
-    const tool = 60 + gap; // a page's search or filter at the row's end
-    const item = (360 - 2 * inset - tool - 2 * 4) / 5;
-    // 10 letters of the bar's face at 10px measure under 5.2px each.
-    expect(item).toBeGreaterThanOrEqual(10 * 5.2);
-  });
-
-  test('narrower than 50px an item, only the open item keeps its word, whole', () => {
-    for (const [items, width] of [
-      [3, 149],
-      [4, 199],
-      [5, 249],
-      [6, 299],
-    ] as const) {
-      const at = appCss.indexOf(`@container app-nav (max-width: ${width}px)`);
-      expect(at).toBeGreaterThan(0);
-      const block = appCss.slice(at, appCss.indexOf('\n  }\n', at));
-      expect(block).toContain(
-        `.app-nav[data-items='${items}'] .app-nav-item:not([aria-current]) .app-nav-label {\n      display: none;`,
-      );
-      expect(block).toContain(
-        `.app-nav[data-items='${items}'] .app-nav-item[aria-current] .app-nav-label {\n      overflow: visible;\n      max-width: none;`,
-      );
-    }
-    expect(navSrc).toMatch(/data-items=\{itemCount\}/);
-  });
-
-  test('the button is a line over the capsule, as wide as the dock, 52px tall', () => {
-    expect(rule('  .app-dock-row')).toMatch(/flex-wrap: wrap;/);
-    const action = rule('  .app-dock-action');
-    expect(action).toMatch(/order: -1;/);
-    expect(action).toMatch(/flex: 0 0 100%;/);
-    expect(appCss).toContain('--app-main-btn-h-own: max(52px, calc(38px + 0.875rem));');
-    const btn = rule('  .app-main-btn');
-    expect(btn).toMatch(/width: 100%;/);
-    expect(btn).toMatch(/min-height: var\(--app-main-btn-h-own\);/);
-    expect(btn).toMatch(/min-width: 44px;/);
-    // The dock tools stay circles of the capsule's height.
+  test("the circle is the nav capsule's height (owner, 2026-11-15)", () => {
     expect(appCss).toContain(`--app-main-btn-d: ${light['--app-nav-h']};`);
+    const btn = rule('  .app-main-btn');
+    expect(btn).toMatch(/width: var\(--app-main-btn-d\);/);
+    expect(btn).toMatch(/height: var\(--app-main-btn-d\);/);
+    expect(btn).toMatch(/min-width: 44px;/);
+    expect(btn).toMatch(/min-height: 44px;/);
+    expect(rule('  .app-main-capsule')).not.toMatch(/padding/);
     expect(rule('.app-dock-tool')).not.toMatch(/padding/);
+    expect(buttonSrc).toMatch(
+      /app-main-btn press relative flex items-center justify-center rounded-full/,
+    );
   });
 
-  test('no grey ring round the button; it carries the nav shadow (owner, 2026-11-15)', () => {
+  test('no grey ring round the circle; it carries the nav shadow (owner, 2026-11-15)', () => {
     const capsule = rule('  .app-main-capsule');
     expect(capsule).not.toMatch(/background|box-shadow|border/);
     expect(appCss).not.toMatch(/\.app-main-capsule,/);
     expect(rule('  .app-main-btn')).toMatch(/box-shadow: var\(--shadow-nav\);/);
   });
 
-  test('why it is inactive is on the screen while it is, and is always its description', () => {
-    expect(buttonSrc).toMatch(/const hasHint = !!hint && hint !== state\?\.text;/);
-    expect(buttonSrc).not.toMatch(/hintOpen|HINT_MS/);
+  test('why it is inactive shows on a tap, for a few seconds, and is always its description', () => {
+    expect(buttonSrc).toMatch(/const hasHint = !!hint && hintOpen;/);
+    expect(buttonSrc).toMatch(/setTimeout\(\(\) => setHintOpen\(false\), HINT_MS\)/);
     expect(buttonSrc).toMatch(/<span id="page-main-button-hint" className="sr-only">/);
     expect(buttonSrc).toMatch(/aria-describedby=\{hint \? 'page-main-button-hint' : undefined\}/);
   });
 
-  test('its words are on it, and are its accessible name', () => {
-    expect(buttonSrc).toMatch(/aria-label=\{state\.text\}/);
-    expect(buttonSrc).toMatch(/data-testid="page-main-button-text"[^>]*>\s*\{state\.text\}\s*</);
+  test('the row fits a 320 px phone with five tabs, so it never stacks', () => {
+    const gap = remPx('--app-dock-gap');
+    const capsule = 5 * 44 + 2 * 4; // the tabs at their tap, padding-inline: 4px
+    const circle = 60 - 8 + 2 * 4;
+    expect(gap).toBe(8);
+    expect(320 - 2 * gap - capsule - gap - circle).toBeGreaterThanOrEqual(0);
+    expect(appCss).not.toMatch(/@container|container:/);
+    expect(appCss).not.toMatch(/column-reverse/);
   });
 
-  test('a count shows once: not beside words that say it already', () => {
-    expect(buttonSrc).toMatch(/state\.badge && !state\.text\.includes\(String\(state\.badge\)\)/);
+  test('no words on it: they are its accessible name and title', () => {
+    expect(buttonSrc).toMatch(/aria-label=\{state\.text\}/);
+    expect(buttonSrc).toMatch(/title=\{state\.text\}/);
+    expect(buttonSrc).not.toMatch(/>\s*\{state\.text\}\s*</);
+  });
+
+  test("a count is a badge with the nav badges' look", () => {
+    expect(buttonSrc).toMatch(/\$\{NAV_BADGE_COUNT_CLASS\}/);
     expect(navSrc).toMatch(/\$\{NAV_BADGE_COUNT_CLASS\}/);
   });
 
@@ -155,6 +123,7 @@ describe('the main button over the nav row', () => {
     // Each NavItem is given an aria-label (the full name, with its badge).
     expect(navSrc).toMatch(/aria-label=\{ariaLabel\}/);
     expect(navSrc).not.toMatch(/ariaLabel=\{undefined\}/);
+    expect(appCss).not.toMatch(/\.app-nav-item:not\(\[aria-current\]\)/);
   });
 
   test('the page keeps room for the dock, not for two bars', () => {

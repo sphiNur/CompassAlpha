@@ -5,9 +5,7 @@
  */
 import { useAuthStore, ALL_STORES } from '../stores/authStore';
 import type { AuthSession } from '../stores/authStore';
-import { useMemo } from 'react';
 import { canSwitchStore } from '../lib/storeContext';
-import { approvalStoreFilter, approverStoreIds } from '../lib/approvalScope';
 
 /**
  * Module-level empty array for the `stores` selector below.
@@ -63,23 +61,4 @@ export function useStoreContext():
   // read context.
   if (!isOrgAdmin) return { kind: 'none' };
   return { kind: 'all' };
-}
-
-/**
- * The store filter of the approval queue and its count (lib/approvalScope):
- * every store for someone who approves for several, else the store picked.
- * Null: no store, do not ask.
- */
-export function useApprovalStoreFilter(): { storeId: string } | Record<string, never> | null {
-  const session = useAuthStore((s) => s.session);
-  const storeCtx = useStoreContext();
-  const several = approverStoreIds(session).length >= 2;
-  const storeId = storeCtx.kind === 'specific' ? storeCtx.storeId : null;
-  // A stable value per answer: it is a query input.
-  return useMemo(
-    () => approvalStoreFilter(session, storeId ? { kind: 'specific', storeId } : storeCtx),
-    // `several` and the context's kind and store are what the answer depends on.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [several, storeCtx.kind, storeId],
-  );
 }

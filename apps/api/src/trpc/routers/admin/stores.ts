@@ -54,8 +54,6 @@ export const storeProcedures = {
             address: s.stores.address,
             timezone: s.stores.timezone,
             isActive: s.stores.isActive,
-            // P2-02: which interface its people are shown (null: the default).
-            uiVariant: s.stores.uiVariant,
             // ADM-18 (2026-10-30): archived and paused both read "paused".
             archived: sql<boolean>`${s.stores.deletedAt} IS NOT NULL`,
             createdAt: s.stores.createdAt,

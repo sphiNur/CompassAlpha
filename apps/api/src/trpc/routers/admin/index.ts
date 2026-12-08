@@ -21,7 +21,6 @@ import { overrideProcedures } from './overrides';
 import { overviewProcedures } from './overview';
 import { roleProcedures } from './roles';
 import { storeProcedures } from './stores';
-import { uiVariantProcedures } from './uiVariant';
 
 export const adminRouter = router({
   ...overviewProcedures,
@@ -31,7 +30,6 @@ export const adminRouter = router({
   ...roleProcedures,
   ...overrideProcedures,
   ...storeProcedures,
-  ...uiVariantProcedures,
   ...catalogProcedures,
   ...expenseTemplateProcedures,
   ...auditProcedures,

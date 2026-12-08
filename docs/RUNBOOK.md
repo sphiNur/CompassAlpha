@@ -94,6 +94,15 @@ journalctl -u compass-api --since "1 hour ago" | grep '"level":50'   # pino: 50 
    id that has no account is refused, which catches a mistyped id.
 3. User reloads the Mini App.
 
+### Which release is live
+
+`/health/version` answers `commit` (the build's sha) and `release`, the
+name people read in Settings → About: the Tashkent day of the deploy and
+its number that day, e.g. `2026.12.08-1`. Each green deploy tags its
+commit `v<release>` on GitHub, so `git show v2026.12.08-1` finds the code.
+Releases from before 2026-12-08 have no name (`release: null`); the stable
+one of 2026-11-26 is tagged `v2026.11.26-1` by hand.
+
 ### Roll back a bad deploy
 Production is not image-based: `scripts/deploy.ts` ships what git sees
 in the local checkout, extracts it over `/home/ubuntu/compass-alpha` (in

@@ -120,16 +120,17 @@ export function PurchaseSheet({
   }, [draft?.actualQty]);
 
   // RUNWEB2-04: the one rule (runs/lib/purchaseForm.ts).
-  const { splitTotal, splitMatches, canSubmit, blockedBy } = draft
+  const { splitTotal, splitMatches, reasonOk, canSubmit, blockedBy } = draft
     ? purchaseDraftCheck(draft)
     : {
         splitTotal: 0,
         splitMatches: false,
+        reasonOk: true,
         canSubmit: false,
         blockedBy: null,
       };
   // UX-05: what else the disabled Save waits for (a split that does not
-  // add up is on the button itself).
+  // add up and a missing reason are on the button itself).
   const saveHint = !draft
     ? ''
     : blockedBy === 'qty'
@@ -175,9 +176,11 @@ export function PurchaseSheet({
                 sum: formatQty(splitTotal),
                 target: formatQty(draft?.actualQty || '0'),
               })
-            : draft?.isEdit
-              ? i18n.t('run.action.editPurchase')
-              : i18n.t('run.action.savePurchase')}
+            : !reasonOk
+              ? i18n.t('run.errors.reviseReasonRequired')
+              : draft?.isEdit
+                ? i18n.t('run.action.editPurchase')
+                : i18n.t('run.action.savePurchase')}
         </Button>
       }
     >
@@ -389,12 +392,8 @@ export function PurchaseSheet({
             </ul>
           </div>
           {draft.isEdit ? (
-            // 2026-12: asked for, no longer required: the change itself is
-            // in the log with who made it and when.
             <Field label={i18n.t('run.label.reasonForChange')}>
               <Input
-                data-testid="purchase-revise-reason"
-                maxLength={500}
                 value={draft.reason}
                 onChange={(e) => onChange({ ...draft, reason: e.target.value })}
                 placeholder={i18n.t('run.label.reasonPlaceholder')}

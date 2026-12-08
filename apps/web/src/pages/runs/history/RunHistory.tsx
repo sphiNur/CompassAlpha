@@ -75,8 +75,6 @@ export function RunHistoryPage({
   summaryTotal,
   summaryItemsTotal,
   summaryExpensesTotal,
-  summaryCash,
-  summaryTransfer,
   pagination,
   toolbar,
   hasSearchOrFilters = false,
@@ -99,9 +97,6 @@ export function RunHistoryPage({
   /** 2026-10-21 CA-11: parts of summaryTotal. */
   summaryItemsTotal?: string;
   summaryExpensesTotal?: string;
-  /** How the period's total was paid. */
-  summaryCash?: string;
-  summaryTransfer?: string;
   pagination?: HistoryPagination;
   toolbar?: ReactNode;
   hasSearchOrFilters?: boolean;
@@ -165,23 +160,6 @@ export function RunHistoryPage({
             {i18n.t('run.money.itemsExpenses', {
               items: formatMoney(summaryItemsTotal ?? '0'),
               expenses: formatMoney(summaryExpensesTotal ?? '0'),
-            })}
-          </div>
-        ) : null}
-        {/* How the period was paid. The list answered it and the page did
-            not show it: "how much cash went out this month" meant opening
-            every day and adding up. */}
-        {!loading &&
-        !failed &&
-        !waitingOffline &&
-        (Number(summaryCash ?? 0) > 0 || Number(summaryTransfer ?? 0) > 0) ? (
-          <div
-            data-testid="history-paid-how"
-            className="px-4 pb-2 text-old-label tabular-nums text-[var(--c-fg-muted)]"
-          >
-            {i18n.t('run.money.cashTransfer', {
-              cash: formatMoney(summaryCash ?? '0'),
-              transfer: formatMoney(summaryTransfer ?? '0'),
             })}
           </div>
         ) : null}

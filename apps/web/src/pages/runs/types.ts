@@ -31,13 +31,6 @@ export type PreviewLine = {
   unit: string;
   unitPrice: string | null;
   total: number | null;
-  /**
-   * How this product was last paid for this store (else for any store).
-   * Absent: never bought, or an extra; the estimate counts it as cash,
-   * which is what a purchase is recorded as unless the purchaser says
-   * otherwise.
-   */
-  paidBy?: 'cash' | 'transfer';
   note?: string;
   /**
    * Preferred stall for this SKU, resolved ONCE when the line is built

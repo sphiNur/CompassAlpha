@@ -46,11 +46,7 @@ export function ActivitySection() {
             <Tile label={i18n.t('admin.tile.activeSkus')} value={d.skuCount} />
             <Tile label={i18n.t('admin.tile.totalRuns')} value={d.runCount} />
             <Tile
-              label={
-                <span data-testid="admin-tile-pending-approvals">
-                  {i18n.t('admin.tile.pendingApprovals')}
-                </span>
-              }
+              label={i18n.t('admin.tile.pendingApprovals')}
               value={d.pendingApprovals}
               accent={d.pendingApprovals > 0 ? 'warn' : 'muted'}
             />

@@ -6,12 +6,7 @@ import { TRPCError } from '@trpc/server';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema as s } from '@compass/db';
-import {
-  RunPreviewInputSchema,
-  estimateOrder,
-  sumMoney,
-  type PaymentMethod,
-} from '@compass/contracts';
+import { RunPreviewInputSchema, estimateOrder } from '@compass/contracts';
 import { sumDemand, sumDemandBy } from '@compass/domain/run';
 import { resolveRunCreateStoreScope } from '../../../services/storeScope';
 import { authedProcedure } from '../../trpc';
@@ -26,24 +21,6 @@ import { inUuids } from '../../../services/sqlIn';
 import { executeRows } from '../../../services/sqlRows';
 import { hub } from '../../../realtime/hub';
 import { orgToday } from '../../../services/timeZone';
-import {
-  loadSkuUsualPayment,
-  usualPaymentByStoreSku as usualPaymentOfLines,
-} from '../../../services/priceStats';
-
-/**
- * What the plan should cost before anyone is at the market: each product
- * at its last price paid, split by how it was last paid. An estimate: a
- * product without a price is left out (and counted), and the run's own
- * expenses (transport, porters, market fees) do not exist yet.
- */
-interface PreviewEstimate {
-  cash: string;
-  transfer: string;
-  total: string;
-  /** Products of the plan that have no price to go by. */
-  unpricedProducts: number;
-}
 
 export const previewProcedures = {
   /**
@@ -161,12 +138,8 @@ export const previewProcedures = {
             storeId: string;
             storeName: string;
             estimatedTotal: string;
-            estimatedCash: string;
-            estimatedTransfer: string;
             unknownPriceCount: number;
           }>,
-          usualPaymentByStoreSku: {} as Record<string, PaymentMethod>,
-          estimate: null as PreviewEstimate | null,
           sessionNotesByStore: {} as Record<string, string>,
           total: 0,
         };
@@ -331,43 +304,19 @@ export const previewProcedures = {
       const { sessionNotesByStore, sessionExtrasByStore } = notesAndExtrasByStore(sessions);
 
       // ORD-01: D1 money lines added in cents, as every estimate is.
-      // How much of it is likely cash and how much transfer: nothing says
-      // how a line WILL be paid, so each product counts as it was paid the
-      // last time (the store's own last purchase, else anyone's, else
-      // cash). The same rule as the approval card's estimate.
-      const usualPaymentByStoreSku = usualPaymentOfLines(
-        await loadSkuUsualPayment(tx, ctx.session!.orgId, skuIds),
-        perStoreDemand,
-      );
       const perStoreBudgets = involvedStoreIds.map((storeId) => {
         const est = estimateOrder(
           demandByStore.get(storeId) ?? [],
           (skuId) =>
             lastPurchasePriceBySku[skuId] ?? supplierBySku[skuId]?.estimatedUnitPrice ?? null,
-          (skuId) => usualPaymentByStoreSku[`${storeId}:${skuId}`] ?? 'cash',
         );
         return {
           storeId,
           storeName: storeNameById.get(storeId) ?? '—',
           estimatedTotal: est.total,
-          estimatedCash: est.cash,
-          estimatedTransfer: est.transfer,
           unknownPriceCount: est.unknown,
         };
       });
-      // The whole plan: what to bring in cash and what goes by transfer.
-      // `unpricedProducts` counts products, not store lines: one product
-      // three stores want is one price to ask.
-      const estimate: PreviewEstimate = {
-        cash: sumMoney(perStoreBudgets.map((b) => b.estimatedCash)),
-        transfer: sumMoney(perStoreBudgets.map((b) => b.estimatedTransfer)),
-        total: sumMoney(perStoreBudgets.map((b) => b.estimatedTotal)),
-        unpricedProducts: plannedItems.filter(
-          (item) =>
-            Number(item.qty) > 0 &&
-            !(lastPurchasePriceBySku[item.skuId] ?? supplierBySku[item.skuId]?.estimatedUnitPrice),
-        ).length,
-      };
 
       const perSessionDemand: Array<{ sessionId: string; skuId: string; qty: string }> = [
         ...demandBySession,
@@ -417,12 +366,6 @@ export const previewProcedures = {
         // estimatedTotal as a string (the Fine app fails the whole preview
         // on a null there).
         perStoreBudgets: showPrices ? perStoreBudgets : [],
-        /** `${storeId}:${skuId}` → how the product was last paid; absent
-         *  when it was never bought (counted as cash). Empty without
-         *  prices.view, like the prices it splits. */
-        usualPaymentByStoreSku: showPrices ? usualPaymentByStoreSku : {},
-        /** Null without prices.view in every store of the plan (D6). */
-        estimate: showPrices ? estimate : null,
         /** Per-store concatenated session notes (M1.8, legacy). Empty
          *  record when no notes anywhere. */
         sessionNotesByStore,

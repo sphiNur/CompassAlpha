@@ -9,10 +9,11 @@ import { useCallback, useEffect, useRef, type MutableRefObject } from 'react';
 import { milliQty, qtyTotalsBySku } from '@compass/contracts/quantity';
 import { trpc } from '../../lib/trpc';
 import { staysQueued } from '../../lib/outbox/policy';
+import { orgToday } from '../../lib/calendarDate';
 import { registerLocalWrites } from '../../lib/localWrites';
 import { useErrToast } from '../../hooks/useErrToast';
 import type { useOfflineQueue } from '../../hooks/useOfflineQueue';
-import { frozenOrderDate, storeToday, type StoreDay } from './orderDate';
+import { frozenOrderDate } from './orderDate';
 import { isLockedStatus } from './batchStatus';
 
 /**
@@ -21,18 +22,7 @@ import { isLockedStatus } from './batchStatus';
  */
 const DEBOUNCE_MS = 200;
 
-type PendingPayload = {
-  storeId: string;
-  skuId: string;
-  qty: string;
-  /**
-   * Set while a sent order is changed in place (useBatchView.editingSent):
-   * the write names that order and its owner's own line. Without them the
-   * server writes to the open draft, or starts one.
-   */
-  sessionId?: string;
-  targetMemberId?: string;
-};
+type PendingPayload = { storeId: string; skuId: string; qty: string };
 
 /**
  * Recompute aggregate totals[] from items[]. Used by the optimistic
@@ -46,19 +36,16 @@ const recomputeTotals = (
 
 export function useAdjustQueue({
   memberId,
-  storeDay,
+  orgTimeZone,
   newBatchRef,
-  editSentRef,
   sendQueued,
 }: {
   /** The signed-in member: a tap edits their own line. */
   memberId: string | undefined;
   /** COREWEB2-21: an order is dated on the org's calendar, not the phone's. */
-  storeDay: StoreDay;
+  orgTimeZone: string | undefined;
   /** CA-24: true while a new batch is being started (useBatchView). */
   newBatchRef: MutableRefObject<boolean>;
-  /** The sent order being changed in place, or null (useBatchView). */
-  editSentRef: MutableRefObject<string | null>;
   sendQueued: ReturnType<typeof useOfflineQueue>['sendQueued'];
 }) {
   const utils = trpc.useUtils();
@@ -231,13 +218,13 @@ export function useAdjustQueue({
             ...payload,
             date: frozenOrderDate(
               utils.order.todaySession.getData({ storeId: payload.storeId }),
-              storeDay,
+              orgTimeZone,
             ),
           },
           () => adjustAsync(payload),
         ),
       ),
-    [adjustAsync, storeDay, sendQueued, serializeOnStore, utils.order.todaySession],
+    [adjustAsync, orgTimeZone, sendQueued, serializeOnStore, utils.order.todaySession],
   );
 
   /**
@@ -335,12 +322,12 @@ export function useAdjustQueue({
             storeId,
             initiatedByMemberId: myMember,
             submittedByMemberId: null,
-            // Review ORD-03 (2026-11-09): today as frozenOrderDate reads
-            // it, the store's day (P2-07; COREWEB2-21: it was the
+            // Review ORD-03 (2026-11-09): today on the calendar
+            // frozenOrderDate uses, the org's (COREWEB2-21; it was the
             // phone's). The UTC date was yesterday in Tashkent between
             // 00:00 and 05:00, and once the real id came back it was
             // frozen into queued offline taps.
-            orderDate: storeToday(storeDay),
+            orderDate: orgToday(orgTimeZone),
             status: 'draft' as const,
             claimedByMemberId: null,
             claimedByDisplayName: null,
@@ -385,13 +372,7 @@ export function useAdjustQueue({
 
       // Step 2: debounce + serialize the server mutation.
       const key = `${storeId}:${skuId}`;
-      const sentId = editSentRef.current;
-      pendingPayloads.current.set(key, {
-        storeId,
-        skuId,
-        qty,
-        ...(sentId && myMember ? { sessionId: sentId, targetMemberId: myMember } : {}),
-      });
+      pendingPayloads.current.set(key, { storeId, skuId, qty });
       const existing = pendingTimers.current.get(key);
       if (existing) clearTimeout(existing);
       const timer = setTimeout(() => {
@@ -405,7 +386,7 @@ export function useAdjustQueue({
       }, DEBOUNCE_MS);
       pendingTimers.current.set(key, timer);
     },
-    [flushOne, storeDay, memberId, utils.order.todaySession, newBatchRef, editSentRef],
+    [flushOne, orgTimeZone, memberId, utils.order.todaySession, newBatchRef],
   );
 
   return { handleQtyChange, flushAllPendingAdjusts, serializeOnStore };

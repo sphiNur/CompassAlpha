@@ -21,6 +21,7 @@ import {
   DataState,
   EmptyState,
   OfflineState,
+  StickyPageBar,
   useToast,
   SkeletonList,
 } from '@compass/ui';
@@ -34,7 +35,6 @@ import { useQueueOnNetworkError } from '../hooks/useOfflineWrite';
 import { PendingSyncNotice } from '../components/PendingSyncNotice';
 import { overlayPendingWrites, pendingStoreIds, withData } from './runs/lib/pendingOverlay';
 import { StoreContextEmpty } from '../components/NoStoreYet';
-import { PageStoreLine } from '../components/PageStoreLine';
 import { useStoreContext } from '../hooks/useStoreContext';
 import {
   countVerdicts,
@@ -46,7 +46,6 @@ import {
   unboughtForStore,
   verdictSummaryParts,
   withLineVerdict,
-  withOrdered,
   type ConfirmDecisionStatus,
   type ItemVerdict,
   type ReceivingWait,
@@ -252,12 +251,7 @@ export function ConfirmPage() {
   // has handed them over (the server now refuses item confirms before
   // StoreDelivered). Until then the store sees the waiting state instead
   // of a list it could tick off for goods it has not received.
-  // With what this store ordered, the lines that differ first.
-  const myItems = withOrdered(
-    myAllItems.filter((sp) => !!sp.deliveredAt),
-    detailQuery.data?.perStoreDemand ?? [],
-    currentStoreId,
-  );
+  const myItems = myAllItems.filter((sp) => !!sp.deliveredAt);
   const awaitingDelivery = myAllItems.length > 0 && myItems.length === 0;
   /**
    * 2026-07-30 (flow review) — the receiving check used to be a no-op.
@@ -435,15 +429,20 @@ export function ConfirmPage() {
   if (!currentStoreId) return <StoreContextEmpty />;
 
   return (
-    // pt-3: under the page's first line. The sticky strip that stood
-    // here, with the store line in it, gave that room until 2026-12-07.
-    <div className="flex flex-col gap-3 pb-4 pt-3">
-      {/* 2026-07-30: the receiver is signing for goods at a specific
-          store, which the page never named. It was named in Shell's top
-          strip until that strip went (2026-11-15), then in a sticky strip
-          of this page; since 2026-12-07 on the page's first line, beside
-          the Settings button, with the day of the run being received. */}
-      <PageStoreLine date={activeRun?.runDate} />
+    /* M3.5: the store-switcher pill moved to SettingsSheet. The sticky
+       strip now only carries the run-date subtitle when there's an
+       active run; without one, no chrome row. */
+    <div className="flex flex-col gap-3 pb-4">
+      {activeRun ? (
+        <StickyPageBar className="min-h-7">
+          {/* 2026-07-30: the receiver is signing for goods at a specific
+              store — which the page never named. Now named once, in
+              Shell's top strip, on every page including this one. */}
+          <span className="ml-auto truncate text-old-label tabular-nums text-[var(--c-fg-muted)]">
+            {i18n.t('confirm.runOnDate', { date: dates.calendarDay(activeRun.runDate) })}
+          </span>
+        </StickyPageBar>
+      ) : null}
       <PendingSyncNotice
         entries={offline.pendingEntries}
         onRetry={offline.retryHeld}

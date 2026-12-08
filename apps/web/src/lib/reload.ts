@@ -15,8 +15,6 @@ export type ReloadReason =
   | 'update-accepted'
   /** A new version was waiting and the app had been in the background. */
   | 'update-while-hidden'
-  /** A new version was live when the app came back after a long time away. */
-  | 'update-on-return'
   | 'error-boundary'
   | 'boot-guard'
   | 'debug-page'

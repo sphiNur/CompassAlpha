@@ -16,7 +16,6 @@ function app(start: { hidden?: boolean } = {}, over: Partial<VersionCheckDeps> =
     clock: 1_000_000,
     hidden: start.hidden ?? false,
     server: 'a' as string | null | Error,
-    lastInputAt: 0,
   };
   const prompts: Array<() => void> = [];
   const reloads: string[] = [];
@@ -33,7 +32,6 @@ function app(start: { hidden?: boolean } = {}, over: Partial<VersionCheckDeps> =
     queuedWrites: async () => 0,
     openSheets: () => 0,
     mutationsInFlight: () => 0,
-    lastInputAt: () => state.lastInputAt,
     prompt: (reload) => void prompts.push(reload),
     reload: (reason) => void reloads.push(reason),
     ...over,
@@ -153,14 +151,11 @@ describe('versionCheck: reloading without being asked', () => {
   test('not when the app is shown again while the queue is read', async () => {
     const a = await hiddenWithUpdate({
       queuedWrites: async () => {
-        // Back on screen, and already in use.
         a.show();
-        a.state.lastInputAt = a.state.clock + 1;
         return 0;
       },
     });
     await a.versions.check();
-    await new Promise((r) => setTimeout(r, 0));
     expect(a.reloads).toEqual([]);
   });
 
@@ -179,94 +174,5 @@ describe('versionCheck: reloading without being asked', () => {
     await a.versions.check();
     await a.versions.check();
     expect(a.reloads).toEqual(['update-while-hidden']);
-  });
-});
-
-// P2-03 (2026-12): a phone freezes a page it has put aside, so the reload
-// for a hidden page may never have run. Coming back is the next chance.
-describe('versionCheck: coming back after a long time away', () => {
-  /** Hidden on build "a" for `ms`, with the server on "b" by the time it is shown. */
-  async function back(ms: number, over: Partial<VersionCheckDeps> = {}, touch = false) {
-    const a = app({}, over);
-    a.hide();
-    a.wait(ms);
-    a.state.server = 'b';
-    a.show();
-    if (touch) a.state.lastInputAt = a.state.clock + 1;
-    await new Promise((r) => setTimeout(r, 0));
-    return a;
-  }
-
-  test('a new build is live and nothing was touched: reload at once, no prompt', async () => {
-    const a = await back(HIDDEN_BEFORE_AUTO_RELOAD_MS);
-    expect(a.reloads).toEqual(['update-on-return']);
-    expect(a.prompts).toHaveLength(0);
-  });
-
-  test('the server is asked at once, not at the next poll', async () => {
-    const a = await back(HIDDEN_BEFORE_AUTO_RELOAD_MS, {});
-    expect(a.asked()).toBe(1);
-  });
-
-  test('a short time away: nothing happens on return', async () => {
-    const a = await back(HIDDEN_BEFORE_AUTO_RELOAD_MS - 1);
-    expect(a.asked()).toBe(0);
-    expect(a.reloads).toHaveLength(0);
-  });
-
-  test('the same build, no answer or no connection: nothing', async () => {
-    for (const server of ['a', null, new Error('offline')]) {
-      const a = app();
-      a.hide();
-      a.wait(HIDDEN_BEFORE_AUTO_RELOAD_MS);
-      a.state.server = server;
-      a.show();
-      await new Promise((r) => setTimeout(r, 0));
-      expect(a.reloads).toHaveLength(0);
-      expect(a.prompts).toHaveLength(0);
-    }
-  });
-
-  test('the person already touched the page: the prompt, not a reload', async () => {
-    const a = await back(HIDDEN_BEFORE_AUTO_RELOAD_MS, {}, true);
-    expect(a.reloads).toHaveLength(0);
-    expect(a.prompts).toHaveLength(1);
-  });
-
-  test('a sheet open, a write in flight or a write queued: the prompt, not a reload', async () => {
-    for (const over of [
-      { openSheets: () => 1 },
-      { mutationsInFlight: () => 1 },
-      { queuedWrites: async () => 1 },
-    ]) {
-      const a = await back(HIDDEN_BEFORE_AUTO_RELOAD_MS, over);
-      expect(a.reloads).toHaveLength(0);
-      expect(a.prompts).toHaveLength(1);
-    }
-  });
-
-  test('an update already prompted for before leaving reloads on return without asking again', async () => {
-    const a = app();
-    a.state.server = 'b';
-    await a.versions.check();
-    expect(a.prompts).toHaveLength(1);
-    a.hide();
-    a.wait(HIDDEN_BEFORE_AUTO_RELOAD_MS);
-    a.show();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(a.asked()).toBe(1);
-    expect(a.reloads).toEqual(['update-on-return']);
-    expect(a.prompts).toHaveLength(1);
-  });
-
-  test('hidden again before the answer came: left to the hidden page’s own rule', async () => {
-    const a = app();
-    a.hide();
-    a.wait(HIDDEN_BEFORE_AUTO_RELOAD_MS);
-    a.state.server = 'b';
-    a.show();
-    a.hide();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(a.reloads).toHaveLength(0);
   });
 });

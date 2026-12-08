@@ -12,8 +12,8 @@ import { createOwnerStack, type OwnerHandle } from '../lib/ownerStack';
  *
  * Now: usePageMainButton writes to a module-level store, and the Shell
  * renders <PageMainButton /> (app/shell/PageMainButton.tsx) in-DOM, in
- * the dock over the nav (since 2026-12 a button with its words on it,
- * as wide as the dock). Telegram's native MainButton stays
+ * the dock with the nav (since 2026-11-14 a circle on the nav's row, its
+ * text the accessible name). Telegram's native MainButton stays
  * permanently hidden (PageMainButton calls tg.MainButton.hide()). The
  * nav is now the last flex child in the Shell, so it owns the bottom
  * edge regardless of whether a primary action is showing.
@@ -41,8 +41,8 @@ export interface PageMainButtonState {
   /** Default 'check'. */
   icon: PageMainButtonIcon;
   /**
-   * A count the action carries. Shown after the words unless they say
-   * it already ("Submit order (3)").
+   * A count the action carries ("Submit order (3)"), shown on the circle
+   * as a corner badge like the nav's. The text still says it in full.
    */
   badge?: number;
   onClick: () => void;

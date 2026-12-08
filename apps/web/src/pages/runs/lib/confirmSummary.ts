@@ -13,19 +13,14 @@
  * The numbers are finishSummary's, as before. Pure; tests in
  * __tests__/confirmCopy.test.ts.
  */
-import { addMoney } from '@compass/contracts/money';
 import type { I18n } from '@compass/i18n';
 import { formatMoney, formatQty } from '../../../lib/format';
 import type { ActiveRun } from '../types';
 import { receiptShortfall, type FinishSummary } from './finishSummary';
-import { overboughtLines } from './overbuy';
 import { STALE_PRICE_DAYS } from './priceState';
 
 /** Lines signed short or wrong listed in the finish sheet; the rest are counted (RUNWEB1-32). */
 export const RECEIPT_ISSUES_LISTED = 5;
-
-/** Rows bought over their order listed in the finish sheet; the rest are counted. */
-export const OVERBOUGHT_LISTED = 8;
 
 /** A label and its figure. */
 export interface SummaryRow {
@@ -52,8 +47,6 @@ export interface ConfirmSummary {
   stores: StoreBillRow[];
   /** Lines the stores signed for short, wrong or spoiled. */
   receipt: { summary: string; lines: string[]; more: string | null } | null;
-  /** Rows bought over their order (lib/overbuy.ts), the most expensive first. */
-  overbought: { summary: string; lines: string[]; more: string | null } | null;
 }
 
 export interface ConfirmSummaryContext {
@@ -199,37 +192,7 @@ export function finishConfirmSummary(ctx: ConfirmSummaryContext): ConfirmSummary
               : null,
         }
       : null;
-  // Nobody approved what was bought over the order. It is listed before
-  // the run locks, so whoever closes it has seen it.
-  const over = overboughtLines(ctx.run, currency);
-  // In whole cents, as every total is (contracts/money.ts).
-  const overAmount = over.reduce((sum, line) => addMoney(sum, line.extraAmount), 0);
-  const overbought =
-    over.length > 0
-      ? {
-          summary: over.every((line) => line.extraAmount !== null)
-            ? i18n.t('run.confirm.finish.overbought', {
-                n: over.length,
-                amount: formatMoney(overAmount),
-                currency,
-              })
-            : i18n.t('run.confirm.finish.overboughtCount', { n: over.length }),
-          lines: over.slice(0, OVERBOUGHT_LISTED).map((line) =>
-            i18n.t('run.confirm.finish.overboughtLine', {
-              sku: ctx.skuName(line.skuId),
-              ordered: formatQty(line.plannedQty),
-              bought: formatQty(line.purchasedQty),
-            }),
-          ),
-          more:
-            over.length > OVERBOUGHT_LISTED
-              ? i18n.t('run.confirm.finish.receiptIssuesMore', {
-                  n: over.length - OVERBOUGHT_LISTED,
-                })
-              : null,
-        }
-      : null;
-  return { rows, notes, stores, receipt, overbought };
+  return { rows, notes, stores, receipt };
 }
 
 /**
@@ -237,5 +200,5 @@ export function finishConfirmSummary(ctx: ConfirmSummaryContext): ConfirmSummary
  * live (corrected) run.
  */
 export function refinalizeConfirmSummary(ctx: ConfirmSummaryContext): ConfirmSummary {
-  return { rows: moneyRows(ctx), notes: [], stores: [], receipt: null, overbought: null };
+  return { rows: moneyRows(ctx), notes: [], stores: [], receipt: null };
 }

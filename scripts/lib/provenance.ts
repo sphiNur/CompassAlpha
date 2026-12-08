@@ -53,12 +53,21 @@ export function ciProblem(
  * sha, and whether it was deployed as checked (`--force` adds
  * `-unverified`). Null when the answer names no commit.
  */
-export function liveRelease(body: unknown): { sha: string; verified: boolean } | null {
+export function liveRelease(body: unknown): LiveRelease | null {
   const commit = (body as { commit?: unknown } | null)?.commit;
   if (typeof commit !== 'string') return null;
   const m = /^([0-9a-f]{7,40})(-unverified)?$/.exec(commit.trim());
-  return m ? { sha: m[1]!, verified: !m[2] } : null;
+  if (!m) return null;
+  // The release's name (scripts/lib/releaseName.ts), from releases that have one.
+  const name = (body as { release?: unknown }).release;
+  return {
+    sha: m[1]!,
+    verified: !m[2],
+    ...(typeof name === 'string' && name.trim() ? { name: name.trim() } : {}),
+  };
 }
+
+export type LiveRelease = { sha: string; verified: boolean; name?: string };
 
 /** Runs `gh` and returns its output, or throws with its error. */
 export type Gh = (args: string[]) => string;
@@ -109,7 +118,7 @@ export function ciProblemFor(sha: string, gh: Gh): string | null {
 export async function liveReleaseAt(
   base: string,
   fetchImpl: typeof fetch = fetch,
-): Promise<{ sha: string; verified: boolean } | null> {
+): Promise<LiveRelease | null> {
   try {
     const res = await fetchImpl(`${base}/health/version`, { signal: AbortSignal.timeout(20_000) });
     return res.ok ? liveRelease(await res.json()) : null;

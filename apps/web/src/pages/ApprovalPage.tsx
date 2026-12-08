@@ -26,7 +26,6 @@ import {
   focusAfter,
   useToast,
   SkeletonList,
-  SectionLabel,
 } from '@compass/ui';
 import type { CatalogKey } from '@compass/i18n';
 import { trpc } from '../lib/trpc';
@@ -39,13 +38,11 @@ import { useOnline } from '../hooks/useOnline';
 import { useErrToast } from '../hooks/useErrToast';
 import { useStableCallbacks } from '../hooks/useStableCallbacks';
 import { hasStorePermission } from '../lib/storePermission';
-import { useApprovalStoreFilter } from '../hooks/useStoreContext';
-import { groupedByStore, isOneStore } from '../lib/approvalScope';
+import { useStoreContext } from '../hooks/useStoreContext';
 import { adjustingSessionIds } from './approval/adjustInFlight';
 import { conflictKind } from '../lib/conflict';
 import { ApprovalCard, type ApprovalCardBusy, type ApprovalTab } from './approval/ApprovalCard';
 import { SheetForm } from '../components/SheetForm';
-import { PageStoreLine } from '../components/PageStoreLine';
 
 /** DX-IX-4: where focus goes after a card is decided (the list's first card title). */
 const NEXT_CARD = '[data-approval-list] > li h2';
@@ -155,12 +152,9 @@ export function ApprovalPage() {
   //   'specific' → filter pendingList by that store
   //   'all'      → no filter (server still scopes to actor's allowed set)
   //   'none'     → user has no stores; refuse to query
-  // Someone who approves for several stores sees all of them, whatever
-  // store the rest of the app is on (lib/approvalScope.ts): the queue said
-  // "no orders waiting" while other stores' orders waited.
-  const storeFilter = useApprovalStoreFilter();
-  /** One store's queue. Otherwise the cards come under a line per store. */
-  const storeScoped = isOneStore(storeFilter);
+  const storeCtx = useStoreContext();
+  /** Filtered to a single store — the chip already names it. */
+  const storeScoped = storeCtx.kind === 'specific';
 
   const myStores = session?.stores ?? [];
 
@@ -169,17 +163,17 @@ export function ApprovalPage() {
   // actual enum value); the other tabs map 1:1.
   // UI overhaul D: the waiting count on the dock's filter, from the nav's
   // own counts (one request, shared with the bottom nav's badge).
-  const navCounts = trpc.nav.counts.useQuery(storeFilter ?? {}, {
-    enabled: storeFilter !== null,
-    retry: false,
-  });
+  const navCounts = trpc.nav.counts.useQuery(
+    storeCtx.kind === 'specific' ? { storeId: storeCtx.storeId } : {},
+    { enabled: storeCtx.kind !== 'none', retry: false },
+  );
   const waitingCount = navCounts.data?.approve ?? null;
   const pendingQuery = trpc.order.pendingList.useQuery(
     {
       status: tab === 'pending' ? 'submitted' : tab,
-      ...(storeFilter ?? {}),
+      ...(storeCtx.kind === 'specific' ? { storeId: storeCtx.storeId } : {}),
     },
-    { enabled: storeFilter !== null },
+    { enabled: storeCtx.kind !== 'none' },
   );
   // CAT-7 (2026-10-30): include archived products so lines already ordered,
   // approved or bought still show their name and unit (they showed as an id
@@ -465,14 +459,6 @@ export function ApprovalPage() {
       <h2 className="sr-only" tabIndex={-1} data-approval-heading="">
         {i18n.t(TAB_LABEL_KEYS[tab])}
       </h2>
-      {/* Whose orders these are, when the queue is one store's
-          (`storeScoped`). A queue of several stores has no one store to
-          name above it: its cards say which store each order is from. The
-          line follows what the queue is filtered by, not the store picked
-          for the rest of the app, so it stays true if the two come apart.
-          Each card carries its own date. On the page's first line, beside
-          the Settings button (PageStoreLine puts itself there). */}
-      {storeScoped ? <PageStoreLine /> : null}
 
       {!showsList ? (
         // Manager dragged of all stores mid-shift, or never assigned.
@@ -509,37 +495,13 @@ export function ApprovalPage() {
       >
         {(rows) => (
           <ul className="flex flex-col gap-2" role="list" data-approval-list="">
-            {(storeScoped
-              ? [{ storeId: '', rows }]
-              : groupedByStore(
-                  rows,
-                  myStores.map((st) => st.id),
-                )
-            ).flatMap((group) => [
-              // Several stores: a line per store, its cards under it.
-              storeScoped ? null : (
-                <li
-                  key={`store:${group.storeId}`}
-                  data-approval-store={group.storeId}
-                  className="px-1 pt-2 first:pt-0"
-                >
-                  <SectionLabel padded={false}>
-                    {group.rows[0]?.storeName?.trim() || i18n.t('common.unknownStore')}
-                    {' · '}
-                    <span className="tabular-nums">{group.rows.length}</span>
-                  </SectionLabel>
-                </li>
-              ),
-              ...group.rows.map((row) => (
+            {rows.map((row) => (
               <ApprovalCard
                 key={row.id}
                 row={row}
                 session={session}
                 tab={tab}
-                // The store is named once: by the queue being one store's,
-                // or by the line above the store's cards. The card's title
-                // is who sent the order.
-                storeScoped
+                storeScoped={storeScoped}
                 // APR-15 (2026-10-30): two cards from one person on one day
                 // were indistinguishable; only then the submit time tells
                 // them apart.
@@ -577,8 +539,7 @@ export function ApprovalPage() {
                   setActiveSessionId(activeSessionId === row.id ? null : row.id)
                 }
               />
-              )),
-            ])}
+            ))}
           </ul>
         )}
       </DataState>

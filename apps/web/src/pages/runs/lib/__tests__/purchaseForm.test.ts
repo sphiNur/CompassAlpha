@@ -86,6 +86,7 @@ describe('purchaseDraftCheck', () => {
     expect(purchaseDraftCheck(purchase())).toEqual({
       splitTotal: 10,
       splitMatches: true,
+      reasonOk: true,
       canSubmit: true,
       blockedBy: null,
     });
@@ -117,13 +118,11 @@ describe('purchaseDraftCheck', () => {
     expect(purchaseDraftCheck(purchase({ actualQty: '11' })).blockedBy).toBeNull();
   });
 
-  test('an edit may be saved with or without a reason (2026-12)', () => {
-    expect(purchaseDraftCheck(purchase({ isEdit: true })).canSubmit).toBe(true);
+  test('an edit needs a reason', () => {
+    expect(purchaseDraftCheck(purchase({ isEdit: true })).reasonOk).toBe(false);
     expect(purchaseDraftCheck(purchase({ isEdit: true, reason: 'Wrong price' })).canSubmit).toBe(
       true,
     );
-    // What blocks a new purchase blocks an edit: the reason is not it.
-    expect(purchaseDraftCheck(purchase({ isEdit: true, actualQty: '0' })).canSubmit).toBe(false);
   });
 });
 

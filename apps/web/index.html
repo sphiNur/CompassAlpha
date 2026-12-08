@@ -37,6 +37,7 @@
     <!-- Build id, replaced by Vite at build time. Client polls
          /health/version and compares; mismatch shows a reload prompt. -->
     <meta name="compass-build" content="%VITE_BUILD_SHA%" />
+    <meta name="compass-release" content="%VITE_RELEASE_NAME%" />
     <title>Compass</title>
     <!-- Review WALK-06 (2026-11-09): no icon, so each browser session
          asked for /favicon.ico. The dev server answered 404 (which failed

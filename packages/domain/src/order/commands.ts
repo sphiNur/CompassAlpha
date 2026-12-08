@@ -172,12 +172,6 @@ export function decide(
       const prev = state.items.get(itemKey(command.skuId, target))?.qty ?? '0';
       // Idempotent merge: same qty → no event.
       if (qtyMilliOrZero(prev) === qty) return [];
-      if (qty === 0n && state.extras.length === 0) {
-        const rest = [...state.items.entries()]
-          .filter(([key]) => key !== itemKey(command.skuId, target))
-          .map(([, item]) => item);
-        if (qtyTotalsBySku(rest).size === 0) assertSentKeepsALine(state, command.actor);
-      }
       return [
         {
           ...baseFor(1, 'ItemAdjusted'),
@@ -285,9 +279,6 @@ export function decide(
       }
       // Idempotent — re-setting an identical list is a no-op.
       if (extrasEqual(state.extras, normalised)) return [];
-      if (normalised.length === 0 && countNonZero(state) === 0) {
-        assertSentKeepsALine(state, command.actor);
-      }
       return [
         {
           ...baseFor(1, 'SessionExtrasSet'),
@@ -692,19 +683,6 @@ function assertCanEditSession(state: OrderState, actor: ActorCtx): void {
       return; // owner can keep editing pre-claim (effectively a withdraw)
     }
     throw forbidden('order.errors.notEditor');
-  }
-}
-
-/**
- * The sender changes a sent order in place until a reviewer picks it up.
- * A change that takes its last line away would leave an empty order in the
- * review queue, which Submit itself refuses (`emptyOrder`): the sender
- * withdraws the order instead. A reviewer who is not the sender is not
- * held to this; what they do with the order is their decision.
- */
-function assertSentKeepsALine(state: OrderState, actor: ActorCtx): void {
-  if (state.status === 'submitted' && state.initiatedByMemberId === actor.memberId) {
-    throw validation('order.errors.sentOrderEmpty');
   }
 }
 

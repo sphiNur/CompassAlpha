@@ -51,8 +51,11 @@ const STORAGE_KEY = 'queryCache:v1';
  * reads with a fallback, needs no bump.
  *
  * A change that was missed is caught at run time: see dropUnprovenCopy.
+ *
+ * 2: 2026-12-08, the interface went back to the release of 2026-11-26
+ * and the answers with it; copies saved by the later release are dropped.
  */
-export const OFFLINE_COPY_VERSION = 1;
+export const OFFLINE_COPY_VERSION = 2;
 /** A copy older than this is not shown: a day's work, plus a night. */
 export const MAX_AGE_MS = 36 * 60 * 60 * 1000;
 /** Coalesce a burst of query updates into one IndexedDB write. */
@@ -89,8 +92,6 @@ export const PERSISTED_QUERIES: ReadonlySet<string> = new Set<QueryPath>([
   'system.appConfig',
   // S2 (2026-11-13): the badges, and the Review landing on a cold start.
   'nav.counts',
-  // P2-05 (2026-12): what waits for the person, in the new interface.
-  'home.today',
   'order.todaySession',
   'order.todayBatches',
   'order.pendingList',

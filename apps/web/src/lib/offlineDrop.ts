@@ -25,11 +25,6 @@ const ACTION_KEYS: { readonly [P in ReplayedProcedure]?: Key } = {
 /** The same map by any name: a dropped entry may come from another bundle. */
 const actionKeyByName: Readonly<Record<string, Key | undefined>> = ACTION_KEYS;
 
-/** P2-05: the words for a queued action, where it has its own (the list of changes not sent). */
-export function actionKeyOf(procedure: string): Key | undefined {
-  return actionKeyByName[procedure];
-}
-
 /**
  * Plan 2.4 (2026-11-23): what the dropped write was, from its own input:
  * "Rice 4 × 12,000", "Onion 2", "Taxi 1 × 30,000". The notice named only

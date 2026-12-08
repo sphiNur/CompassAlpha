@@ -689,10 +689,10 @@ export function RunPage() {
     if (deliveryBlock && confirmAction === 'startDelivery') setConfirmAction(null);
   }, [deliveryBlock, confirmAction]);
 
-  // 2026-12: the main button shows its words. `text` names the step it
-  // takes, also while it cannot be taken; `hint` says why it waits, on
-  // the line over the button (from 2026-11-14 the button was a circle and
-  // the reason was its name). `badge` is a count the words do not say.
+  // 2026-11-14 (owner): the main button is a circle on the nav's row, its
+  // text the accessible name: `icon` draws the step, `badge` a count it
+  // carries, and `hint` says in words, over the row, why it waits (the
+  // text did that on the old pill).
   const mainButton = useMemo<{
     text: string;
     onClick: () => void;
@@ -753,7 +753,7 @@ export function RunPage() {
                 i18n.t('run.errors.runDateInFuture')
               : undefined;
         return {
-          text: i18n.t('run.action.startPurchase'),
+          text: why ?? i18n.t('run.action.startPurchase'),
           icon: 'cart',
           hint: why,
           onClick: () => {
@@ -807,7 +807,7 @@ export function RunPage() {
           if (pendingCount === 0) {
             // Only items of other stores remain (RE-BUY-1).
             return {
-              text: i18n.t('run.action.startDelivery'),
+              text: i18n.t('run.action.waitingOtherStores'),
               icon: 'truck',
               hint: i18n.t('run.action.waitingOtherStores'),
               onClick: () => {},
@@ -841,7 +841,7 @@ export function RunPage() {
               ? i18n.t('run.offline.needNetworkToDeliver')
               : i18n.t('run.offline.waitForSync', { n: offline.pendingEntries.length });
           return {
-            text: i18n.t('run.action.startDelivery'),
+            text: why,
             icon: 'truck',
             hint: why,
             onClick: () => {},
@@ -887,7 +887,7 @@ export function RunPage() {
               .join(i18n.t('common.listSeparator')),
           });
           return {
-            text: i18n.t('run.action.finish'),
+            text: why,
             icon: 'check',
             hint: why,
             onClick: () => {},
@@ -904,7 +904,7 @@ export function RunPage() {
               : 'run.action.finishBlocked.noPermission',
           );
           return {
-            text: i18n.t('run.action.finish'),
+            text: why,
             icon: 'check',
             hint: why,
             onClick: () => {},
@@ -924,7 +924,7 @@ export function RunPage() {
         // Super-admin correction session — close it by re-freezing totals.
         if (runDetailQuery.data?.finishBlockedReason) {
           return {
-            text: i18n.t('run.action.refinalize'),
+            text: i18n.t('run.errors.cannotAmend'),
             icon: 'check',
             hint: i18n.t('run.errors.cannotAmend'),
             onClick: () => {},
@@ -1359,12 +1359,10 @@ export function RunPage() {
           <DataState query={previewQuery}>
             {(p) =>
               p.sessions.length === 0 ? (
-                <div data-testid="run-empty">
-                  <EmptyState
-                    title={i18n.t('run.empty.noPlannable')}
-                    description={i18n.t('run.empty.noPlannableBody')}
-                  />
-                </div>
+                <EmptyState
+                  title={i18n.t('run.empty.noPlannable')}
+                  description={i18n.t('run.empty.noPlannableBody')}
+                />
               ) : (
                 <>
                   {/* 2026-10-21 CA-03: choose orders (grouped by date,
@@ -1457,10 +1455,6 @@ export function RunPage() {
               // always null in production). The no-run-yet mount got this
               // straight from run.preview; only this adapter dropped it.
               lastPurchasePriceBySku: runDetailQuery.data.lastPriceBySku ?? {},
-              // The cash / transfer estimate of the plan, as before the
-              // run was made; null says the amounts are withheld.
-              usualPaymentByStoreSku: runDetailQuery.data.usualPaymentByStoreSku,
-              estimate: runDetailQuery.data.pricesWithheld ? null : undefined,
               sessionNotesByStore: runDetailQuery.data.sessionNotesByStore,
               sessionExtrasByStore: runDetailQuery.data.sessionExtrasByStore,
             }}

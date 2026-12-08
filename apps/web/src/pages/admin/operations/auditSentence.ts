@@ -71,13 +71,7 @@ export type AuditSentenceKey =
   | 'ops.audit.s.storeTransfer'
   | 'ops.audit.s.storeUnassign'
   | 'ops.audit.s.storeUpdate'
-  | 'ops.audit.s.subscriptionUpdate'
-  | 'ops.audit.s.uiMemberClassic'
-  | 'ops.audit.s.uiMemberNext'
-  | 'ops.audit.s.uiMemberUnset'
-  | 'ops.audit.s.uiSelfClassic'
-  | 'ops.audit.s.uiStoreClassic'
-  | 'ops.audit.s.uiStoreNext';
+  | 'ops.audit.s.subscriptionUpdate';
 
 export interface AuditSentence {
   category: AuditCategory;
@@ -256,23 +250,6 @@ export function describeAuditRow(
       return out('ops.audit.s.storeArchive', { store });
     case 'store.cloneRoles':
       return out('ops.audit.s.storeCloneRoles', { store });
-    // P2-02: which interface is shown. A store has the new one or not;
-    // a person has the new one, the old one, or no choice of their own.
-    case 'store.setUi':
-      return out(
-        inputs.variant === 'next' ? 'ops.audit.s.uiStoreNext' : 'ops.audit.s.uiStoreClassic',
-        { store },
-      );
-    case 'member.setUi':
-      if (inputs.self === true) return out('ops.audit.s.uiSelfClassic');
-      return out(
-        inputs.variant === 'next'
-          ? 'ops.audit.s.uiMemberNext'
-          : inputs.variant === 'classic'
-            ? 'ops.audit.s.uiMemberClassic'
-            : 'ops.audit.s.uiMemberUnset',
-        { member },
-      );
     case 'orgFinance.update':
       return out('ops.audit.s.financeUpdate');
     case 'subscription.update':

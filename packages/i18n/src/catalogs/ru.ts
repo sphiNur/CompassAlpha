@@ -132,21 +132,6 @@ export const ru = {
   'nav.badge.inside': '{label}, внутри есть что сделать',
   'admin.store.createHint':
     'Роль по умолчанию и остальные настройки можно задать после создания магазина — откройте его из списка и перейдите на вкладку «Настройки».',
-  // P2-02 (2026-12): who is shown the second interface.
-  'admin.ui.storeNext': 'Новый вид приложения',
-  'admin.ui.storeNextHint':
-    'Для тех, кто работает в этом магазине. Закупщикам и администраторам он включается по одному.',
-  'admin.ui.confirmStore': 'Показать новый вид всем в магазине «{name}»?',
-  'admin.ui.confirmStoreBody':
-    'Они увидят его, когда в следующий раз откроют приложение. Каждый может сам вернуться к прежнему виду.',
-  'admin.ui.turnOn': 'Включить',
-  'admin.ui.memberLabel': 'Вид приложения',
-  'admin.ui.memberHint':
-    'Если ничего не выбрано, сотрудники магазина видят то же, что их магазин, а закупщики и администраторы — прежний вид.',
-  'admin.ui.optionUnset': 'Не выбрано',
-  'admin.ui.optionNext': 'Новый вид',
-  'admin.ui.optionClassic': 'Прежний вид',
-  'admin.ui.saved': 'Сохранено. Изменится при следующем открытии приложения.',
   'admin.store.readOnlyBody':
     'Вы не администрируете этот магазин. Настройки видны, но изменить их из вашей учётной записи нельзя.',
   'admin.clone.title': 'Клонировать роли в магазин',
@@ -710,77 +695,6 @@ export const ru = {
     'У вашей роли нет доступа к заказам, проверке, закупкам и другим разделам. Если нужно, обратитесь к администратору.',
   'shell.offline.title': 'Нет соединения',
   'shell.offline.showDetails': 'Что работает',
-  // P2-02 (2026-12): the second interface, built beside the present one.
-  'next.placeholder.title': 'Новый вид ещё не готов',
-  'next.placeholder.body':
-    'Он ещё в работе, и делать здесь пока нечего. Вернитесь к прежнему виду, чтобы работать.',
-  'next.backToClassic': 'Вернуться к прежнему виду',
-  // P2-03 (2026-12): its frame: the bottom bar and the first line of every screen.
-  'next.bar.aria': 'Разделы',
-  'next.bar.today': 'Сегодня',
-  'next.bar.order': 'Заказ',
-  'next.bar.approve': 'Проверка',
-  'next.bar.buy': 'Закупка',
-  'next.bar.receive': 'Приёмка',
-  'next.bar.buyHistory': 'История',
-  'next.bar.reports': 'Отчёты',
-  'next.bar.admin': 'Админ',
-  'next.bar.more': 'Ещё',
-  'next.bar.me': 'Я',
-  'next.header.back': 'Назад',
-  'next.header.changeStore': 'Магазин: {name}. Выбрать другой',
-  'next.header.pickStore': 'Выберите магазин',
-  'next.header.notSent': 'Ещё не отправлено: {n}',
-  'next.header.notSentHeld': 'Не удалось отправить: {n}',
-  'next.header.me': 'Я и настройки',
-  'next.refused': 'Эту страницу здесь открыть нельзя.',
-  // P2-04 (2026-12): the words its components say themselves.
-  'next.kit.less': 'Меньше: {name}',
-  'next.kit.more': 'Больше: {name}',
-  'next.kit.qtyOf': 'Количество: {name}',
-  'next.kit.noAmount': 'Сумма не показана',
-  'next.kit.noQty': 'Нет количества',
-  'next.kit.loading': 'Загрузка',
-  'next.kit.slow': 'Связь медленная. Загрузка продолжается.',
-  'next.kit.offline': 'Нет связи. Это последние данные.',
-  'next.kit.offlineSince': 'Нет связи · данные на {time}',
-  'next.kit.failed': 'Не удалось загрузить.',
-  'next.kit.failedCode': 'Код для администратора: {code}',
-  // P2-05 (2026-12): what waits for the person (Today, the numbers on the bar), the Me page and the list of changes not sent.
-  'next.waiting': 'Ждёт: {n}',
-  'next.today.count': 'Ждёт вас: {n}',
-  'next.today.empty.title': 'Сейчас вас ничего не ждёт',
-  'next.today.empty.body': 'Здесь появятся заказы на проверку, товар на приёмку и закрытие дня.',
-  'next.todo.approve': 'Проверить заказ: {store}',
-  'next.todo.approve.detail': '{date} · товаров: {lines}',
-  'next.todo.receive': 'Принять товар: {store}',
-  'next.todo.receive.detail': 'Закупка {date} · товаров: {lines}',
-  'next.todo.purchase': 'Закупка {date}',
-  'next.todo.purchase.planned': 'Запланирована, не начата',
-  'next.todo.purchase.purchasing': 'Идёт закупка',
-  'next.todo.purchase.delivering': 'Развозится по магазинам',
-  'next.todo.purchase.amending': 'Исправляется',
-  'next.todo.buy': 'Начать закупку',
-  'next.todo.buy.detail': 'Проверенных заказов: {orders} · магазинов: {stores}',
-  'next.todo.dayclose': 'Закрытие дня: {store}',
-  'next.todo.enroll': 'Проверить фото лиц: {store}',
-  'next.todo.enroll.detail': 'Ждут: {people}',
-  'next.me.stores': 'Магазины',
-  'next.me.look': 'Оформление',
-  'next.me.look.system': 'Как в телефоне',
-  'next.me.look.light': 'Светлое',
-  'next.me.look.dark': 'Тёмное',
-  'next.me.notSent': 'Неотправленные изменения',
-  'next.me.notSent.none': 'С этого телефона всё отправлено.',
-  'next.me.notSent.open': 'Показать по одному',
-  'next.me.version': 'Версия интерфейса',
-  'next.me.version.body': 'Вы пробуете новый вид. В старом есть все страницы.',
-  'next.me.about': 'О приложении',
-  'next.sync.waiting': 'Ждёт отправки',
-  'next.sync.held': 'Не удалось отправить',
-  'next.sync.heldNote': 'Они больше не отправляются сами. Повторите или удалите их.',
-  'next.sync.orderChange': 'Изменение заказа',
-  'next.sync.title': 'Не отправлено',
   'shell.pageNotLoaded.title': 'Эта страница ещё не загружена',
   'shell.pageNotLoaded.body':
     'Для неё нужна сеть. Она откроется сама, когда появится связь, или нажмите «Повторить».',
@@ -1092,10 +1006,6 @@ export const ru = {
   'admin.errors.bindingNotFound': 'Эта роль уже снята. Обновите страницу.',
   'admin.errors.slugTaken': 'Этот символьный код уже используется.',
   'admin.errors.codeTaken': 'Этот код уже используется.',
-  'admin.errors.categoryRequired': 'Выберите категорию.',
-  'admin.errors.unitInUse':
-    'Единицу уже нельзя изменить: заказы, закупки, рецепты или склад считают этот товар в ней. Для другой единицы добавьте новый товар.',
-  'admin.skus.noCategory': 'Без категории ({n})',
   'admin.errors.invalidExpiresAt': 'Срок действия должен быть корректной датой в будущем.',
   'admin.errors.cannotLeaveZeroStores': 'У участника должен оставаться хотя бы один магазин.',
   'admin.errors.cannotRemoveLastAdmin':
@@ -1247,14 +1157,6 @@ export const ru = {
     'Сначала отправьте или очистите текущий черновик, затем вернитесь, чтобы изменить или отозвать эту партию.',
   'order.receipt.submittedItems': 'Отправленные товары',
   'order.withdraw': 'Отозвать',
-  'order.editSent.action': 'Добавить или изменить',
-  'order.editSent.hint': 'Проверку ещё никто не начал. Заказ можно изменить, не отзывая его.',
-  'order.editSent.banner.title': 'Изменение отправленного заказа',
-  'order.editSent.banner.body':
-    'Каждое изменение сохраняется сразу. Когда проверяющий начнёт проверку, изменить заказ здесь будет нельзя.',
-  'order.editSent.done': 'Готово',
-  'order.editSent.closed': 'Проверяющий уже начал проверку, заказ больше нельзя изменить.',
-  'order.editSent.empty': 'В отправленном заказе должна остаться хотя бы одна позиция.',
   'order.toast.submitted': 'Заказ отправлен ✓',
   'order.toast.submitFailedNetwork':
     'Нет связи — заказ не отправлен. Когда появится сеть, снова нажмите «Отправить заказ».',
@@ -1399,8 +1301,6 @@ export const ru = {
     'У вас нет права архивировать заказы. Если нужно, попросите доступ у управляющего магазином.',
   'order.errors.cannotEditOthersLine': 'Нельзя изменить позицию, добавленную другим человеком.',
   'order.errors.emptyOrder': 'Добавьте хотя бы одну позицию.',
-  'order.errors.sentOrderEmpty':
-    'В отправленном заказе должна остаться хотя бы одна позиция. Если ничего не нужно, отзовите заказ.',
   'order.errors.cannotClaim':
     'У вас нет права проверять заказы. Если нужно, попросите доступ у управляющего магазином.',
   // M3.37 (2026-05-19, Wave2 #5)
@@ -1497,10 +1397,7 @@ export const ru = {
   'run.view.perCategory': 'По категориям',
   'run.view.uncategorized': 'Без категории',
   'run.preview.estimateTitle': 'Оценка',
-  'run.preview.cashAbout': 'Наличными около {money}',
-  'run.preview.transferAbout': 'Переводом около {money}',
-  'run.preview.estimateBasis':
-    'Оценка: каждый товар по последней цене и с тем способом оплаты, что был в прошлый раз. Транспорт и рыночные сборы не включены.',
+  'run.preview.coverage': 'С ценой {known}/{total} · не менее {money}',
   'run.preview.noSupplierCount': 'Без прилавка: {n}',
   'run.preview.filterMatch': 'Показано {n} из {total}',
   'run.share.line': '{name}: {qty}',
@@ -1691,8 +1588,6 @@ export const ru = {
     'например, Звонок повара / Акция на рынке / Бонус от поставщика',
   'run.action.addItem.save': 'Сохранить',
   'run.label.addedByPurchaser': 'Добавлено закупщиком по ходу',
-  'run.label.orderedQty': 'заказ {qty}',
-  'run.label.boughtOverOrder': 'Больше, чем заказано',
   'run.confirm.finish.addedCount':
     '{n, plural, one {Добавлена # позиция} few {Добавлены # позиции} many {Добавлено # позиций} other {Добавлено # позиции}} сверх заказа',
   'run.toast.itemAdded': 'Позиция добавлена',
@@ -1730,11 +1625,6 @@ export const ru = {
     '{n, plural, one {# позиция принята с проблемой} few {# позиции приняты с проблемой} many {# позиций принято с проблемой} other {# позиции принято с проблемой}}; не получено примерно на {amount} {currency}. Счета магазинов по-прежнему считаются по распределённому количеству.',
   'run.confirm.finish.receiptIssueLine': '{sku} · {store}: принято {received}/{qty}',
   'run.confirm.finish.receiptIssuesMore': '…и ещё {n}',
-  'run.confirm.finish.overbought':
-    '{n, plural, one {# позиция куплена} few {# позиции куплены} many {# позиций куплено} other {# позиции куплено}} сверх заказа, примерно на {amount} {currency} больше. Излишек никто не одобрял.',
-  'run.confirm.finish.overboughtCount':
-    '{n, plural, one {# позиция куплена} few {# позиции куплены} many {# позиций куплено} other {# позиции куплено}} сверх заказа. Излишек никто не одобрял.',
-  'run.confirm.finish.overboughtLine': '{sku}: заказано {ordered}, куплено {bought}',
   'run.errors.expenseIdTaken':
     'Этот расход уже записан в другой закупке. Добавьте его заново как новый расход.',
   'run.errors.expenseLabelRequired': 'Укажите название.',
@@ -1790,7 +1680,7 @@ export const ru = {
     'Возвращает позицию в статус «ожидает». Исходная запись остаётся в журнале. Можно, только если ни в один магазин ещё не доставлено.',
   'run.confirm.undoPurchase.bodyAdded':
     'Позиция добавлена во время закупки; отмена убирает её из закупки. Исходная запись остаётся в журнале. Можно, только если ни в один магазин ещё не доставлено.',
-  'run.label.reasonForChange': 'Причина изменения (необязательно)',
+  'run.label.reasonForChange': 'Причина изменения',
   'run.label.itemsTotal': 'Итого по товарам',
   'run.label.reasonPlaceholder': 'например, ошибка при чтении чека',
   'run.toast.runPlanned': 'Закупка запланирована',
@@ -1932,10 +1822,12 @@ export const ru = {
   'run.errors.notPurchasing': 'Закупка не на этапе закупки.',
   'run.errors.deliveryAlreadyProgressed':
     'Вернуть на предыдущий этап нельзя — магазин уже принял доставку.',
+  'run.errors.reviseReasonRequired': 'Опишите, что изменилось.',
 
   // ── 12. Confirm page ───────────────────────────────────────────
   'confirm.empty.noItems': 'Для этого магазина нет позиций',
   'confirm.empty.nothingToConfirm': 'Нечего принимать',
+  'confirm.runOnDate': 'Закупка {date}',
   'confirm.confirmStore': 'Подтвердить приёмку',
   'confirm.progress': 'Проверено {done}/{total}',
   'confirm.markAllOk': 'Всё OK',
@@ -2379,8 +2271,6 @@ export const ru = {
   'confirm.issue.receivedQtyNotShort':
     '{max} — это всё, выберите «OK»; при недостаче введите меньше {max}.',
   'confirm.receivedOf': 'получено {received} / {qty} {unit}',
-  'confirm.line.ordered': 'заказ {qty}',
-  'confirm.line.notOrdered': 'не заказывали',
   'confirm.receivedPlusAmend':
     'получено {received} + при исправлении {added} = {total} / {qty} {unit}',
   'confirm.issue.photoOf': 'Фото проблемы: {name}',
@@ -2511,12 +2401,6 @@ export const ru = {
   'ops.audit.s.storeCreate': '{actor}: создан магазин {store}',
   'ops.audit.s.storeUpdate': '{actor}: изменён магазин {store}',
   'ops.audit.s.storeArchive': '{actor}: архивирован магазин {store}',
-  'ops.audit.s.uiStoreNext': '{actor}: в магазине «{store}» включён новый вид',
-  'ops.audit.s.uiStoreClassic': '{actor}: магазин «{store}» возвращён к прежнему виду',
-  'ops.audit.s.uiMemberNext': '{actor}: участнику {member} включён новый вид',
-  'ops.audit.s.uiMemberClassic': '{actor}: участнику {member} назначен прежний вид',
-  'ops.audit.s.uiMemberUnset': '{actor}: у участника {member} выбор вида сброшен',
-  'ops.audit.s.uiSelfClassic': '{actor}: возврат к прежнему виду',
   'ops.audit.s.storeCloneRoles': '{actor}: роли скопированы в магазин «{store}»',
   'ops.audit.s.catalogCreate': '{actor}: создано «{name}»',
   'ops.audit.s.catalogImport':
@@ -2628,8 +2512,6 @@ export const ru = {
   'order.banner.recalled.title': 'Закупщик отозвал доставку · дождитесь повторной доставки',
   'order.banner.checked.title': 'Товар проверен',
   'run.history.supplier': 'Поставщик: {name}',
-  'run.history.orderedQty': 'заказ {qty}',
-  'run.history.notOrdered': 'не заказывали',
   'run.history.receiptOf': 'Фото чека: {item}',
   'run.history.expensesHeading': 'Расходы',
   'run.history.noStoreExpenses': 'В этой закупке нет расходов этого магазина',

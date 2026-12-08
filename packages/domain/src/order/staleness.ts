@@ -84,19 +84,3 @@ function isOwnTimeoutReclaim(
 export function isPastBusinessDate(date: string, today: string): boolean {
   return date < today;
 }
-
-/**
- * What is wrong with the date a device froze into a write that would
- * start a new draft, against the store's business date `today`: the day
- * has passed (an offline write replayed the next day), it has not come (a
- * device whose clock runs ahead), or nothing. No date sent: nothing, the
- * server names the day itself.
- */
-export function frozenDateProblem(
-  date: string | undefined,
-  today: string,
-): 'past' | 'ahead' | null {
-  if (date === undefined) return null;
-  if (isPastBusinessDate(date, today)) return 'past';
-  return date > today ? 'ahead' : null;
-}

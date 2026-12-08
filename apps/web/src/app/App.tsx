@@ -5,7 +5,7 @@ import { ConfirmProvider, ThemeProvider, ToastProvider } from '@compass/ui';
 import { initLogger, getLogger } from '@compass/telemetry';
 import { CLIENT_LOG_BATCH_MAX, CLIENT_LOG_BATCH_MAX_BYTES } from '@compass/contracts/limits';
 import { trpc, buildTrpcClient, sendClientLogs } from '../lib/trpc';
-import { runningBuildId } from '../lib/build';
+import { releaseLabel } from '../lib/build';
 import { reportLastReload } from '../lib/reload';
 import { startUsage } from '../lib/usage';
 import {
@@ -23,8 +23,7 @@ import { useRealtime } from '../hooks/useRealtime';
 import { useRefetchFailedOnReconnect } from '../hooks/useRefetchFailedOnReconnect';
 import { useWarmRunQueries } from './useWarmRunQueries';
 import { AuthGate } from './AuthGate';
-import { KitPreviewGate } from './KitPreviewGate';
-import { ShellSwitch } from './ShellSwitch';
+import { Shell } from './Shell';
 import { UiLabelsBridge } from './UiLabelsBridge';
 
 const isBrowser = typeof window !== 'undefined';
@@ -35,7 +34,7 @@ interface CompassWindow extends Window { __compassLoggerBooted?: boolean }
 const compassWindow = isBrowser ? (window as CompassWindow) : null;
 if (compassWindow && !compassWindow.__compassLoggerBooted) {
   const logger = initLogger({
-    appVersion: runningBuildId() ?? 'dev',
+    appVersion: releaseLabel(),
     maxBatchEvents: CLIENT_LOG_BATCH_MAX,
     maxBatchBytes: CLIENT_LOG_BATCH_MAX_BYTES,
   });
@@ -255,21 +254,17 @@ export function App() {
             (useConfirm), not Telegram's native popup. */}
         <ConfirmProvider>
           <ToastProvider>
-            {/* P2-04: the component preview of the new interface, when
-                this start asks for it; nothing below is started then. */}
-            <KitPreviewGate>
-              <trpc.Provider client={trpcClient} queryClient={queryClient}>
-                <QueryClientProvider client={queryClient}>
-                  <QueryConsumers>
-                    <AuthGate>
-                      <CacheRestoreGate>
-                        <ShellSwitch />
-                      </CacheRestoreGate>
-                    </AuthGate>
-                  </QueryConsumers>
-                </QueryClientProvider>
-              </trpc.Provider>
-            </KitPreviewGate>
+            <trpc.Provider client={trpcClient} queryClient={queryClient}>
+              <QueryClientProvider client={queryClient}>
+                <QueryConsumers>
+                  <AuthGate>
+                    <CacheRestoreGate>
+                      <Shell />
+                    </CacheRestoreGate>
+                  </AuthGate>
+                </QueryConsumers>
+              </QueryClientProvider>
+            </trpc.Provider>
           </ToastProvider>
         </ConfirmProvider>
       </UiLabelsBridge>

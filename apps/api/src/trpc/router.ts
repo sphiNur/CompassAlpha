@@ -5,7 +5,6 @@ import { authRouter } from './routers/auth';
 import { catalogRouter } from './routers/catalog';
 import { dishesRouter } from './routers/dishes';
 import { inventoryRouter } from './routers/inventory';
-import { homeRouter } from './routers/home';
 import { navRouter } from './routers/nav';
 import { orderRouter } from './routers/order';
 import { platformRouter } from './routers/platform';
@@ -32,7 +31,6 @@ export const appRouter = router({
   inventory: inventoryRouter,
   // DX-SHL-23 (2026-11-01): the bottom nav's badges.
   nav: navRouter,
-  home: homeRouter,
   order: orderRouter,
   platform: platformRouter,
   // M1.15: finance reconciliation reports (cash daily / transfer / by

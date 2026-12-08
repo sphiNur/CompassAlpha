@@ -789,59 +789,6 @@ describe.skipIf(!SHOULD_RUN)('delivery and corrections (PG-gated)', () => {
     ]);
   });
 
-  test('a purchase record may be changed without a reason; one given is kept', async () => {
-    const { admin, storeA, storeB, skuIds, db } = fix!;
-    const { runId } = await seedRun('delivered');
-    await admin.caller.run.markStoreItemsOk({ runId, storeId: storeA, skuIds: [skuIds[0]] });
-    await admin.caller.run.confirmStore({ runId, storeId: storeA });
-    const revise = (unitPrice: string, reason?: string) =>
-      admin.caller.run.revisePurchase({
-        runId,
-        skuId: skuIds[0],
-        supplierId: null,
-        unitPrice,
-        actualQty: '2',
-        receiptPhotoUrl: null,
-        storeSplits: [{ storeId: storeA, qty: '2' }],
-        paymentMethod: 'cash',
-        ...(reason === undefined ? {} : { reason }),
-      });
-    await revise('1200');
-    await revise('1300', '   ');
-    await revise('1400', '  the receipt says 1,400  ');
-
-    // The log keeps a string for each: empty when none was given.
-    const revised = await db
-      .select({ payload: s.events.payload })
-      .from(s.events)
-      .where(and(eq(s.events.streamId, runId), eq(s.events.type, 'PurchaseRevised')))
-      .orderBy(s.events.seq);
-    expect(revised.map((e) => (e.payload as { reason: unknown }).reason)).toEqual([
-      '',
-      '',
-      'the receipt says 1,400',
-    ]);
-    // The read model followed each of them.
-    const run = await admin.caller.run.get({ runId });
-    expect(Number(run.items.find((it) => it.skuId === skuIds[0])!.unitPrice)).toBe(1400);
-
-    await admin.caller.run.markStoreItemsOk({ runId, storeId: storeB, skuIds: [skuIds[1]] });
-    await admin.caller.run.confirmStore({ runId, storeId: storeB });
-    await admin.caller.run.finish({ runId });
-    // History lists the three price changes after receipt, with what was said.
-    const detail = await admin.caller.run.historyDetail({ runId });
-    expect(
-      detail.corrections.map((c) => (c.kind === 'priceAfterReceipt' ? [c.to, c.reason] : c.kind)),
-    ).toEqual([
-      ['1200', ''],
-      ['1300', ''],
-      ['1400', 'the receipt says 1,400'],
-    ]);
-    // A reason beyond the limit is still refused.
-    const long = await errorOf(() => revise('1500', 'x'.repeat(501)));
-    expect(long).not.toBeNull();
-  });
-
   test('RUNAPI-07: a store taken off a line in a correction and given it back keeps its receipt', async () => {
     const { admin, storeA, storeB, skuIds, db } = fix!;
     const { runId } = await seedRun('delivered');
