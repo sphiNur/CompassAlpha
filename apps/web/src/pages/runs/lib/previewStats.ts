@@ -26,21 +26,12 @@ export type PreviewStats = {
   /** Distinct catalog SKUs with no preferred stall assigned. */
   noSupplier: number;
   /**
-   * Sum of every priced row. Low by what it cannot know: unpriced rows
-   * are left out, and run expenses (transport, porters, market fees) do
-   * not exist until the run is finished.
+   * Sum of every priced row. Systematically LOW: unpriced rows are
+   * dropped entirely, and run expenses (transport, porters, market fees)
+   * do not exist until the run is finished. Render it as "at least",
+   * never as "≈", and never as "cash to bring".
    */
   knownTotal: number;
-  /**
-   * `knownTotal` split by how each product was last paid: what to bring
-   * in cash, and what goes by transfer (2026-12). Until then the header
-   * said "at least" and refused to be read as "cash to bring"; the
-   * purchaser needs that number before leaving, so it is shown as an
-   * estimate ("about"), beside the count of items it leaves out.
-   * `cash + transfer` is `knownTotal`.
-   */
-  cash: number;
-  transfer: number;
 };
 
 /** Merge key for a line — extras have no skuId, so they key on their
@@ -58,8 +49,6 @@ export function computePreviewStats(
   const unpriced = new Set<string>();
   const noSupplier = new Set<string>();
   let knownTotal = 0;
-  let cash = 0;
-  let transfer = 0;
 
   for (const group of byStore) {
     for (const line of group.items) {
@@ -79,11 +68,7 @@ export function computePreviewStats(
       // which is the one thing that line must never be.
       // RUNWEB2-13: rows are added in whole cents (D1), as every total is.
       if (line.total === null) unpriced.add(key);
-      else {
-        knownTotal = addMoney(knownTotal, line.total);
-        if (line.paidBy === 'transfer') transfer = addMoney(transfer, line.total);
-        else cash = addMoney(cash, line.total);
-      }
+      else knownTotal = addMoney(knownTotal, line.total);
       // Extras carry no skuId, so they can never hold a preferred
       // supplier link. Counting them would pin this above zero forever
       // and turn the exception chip into wallpaper.
@@ -98,7 +83,5 @@ export function computePreviewStats(
     known: seen.size - unpriced.size,
     noSupplier: noSupplier.size,
     knownTotal,
-    cash,
-    transfer,
   };
 }

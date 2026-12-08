@@ -8,7 +8,6 @@
  */
 import { Component } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
-import { dropUnprovenCopy } from '../lib/queryPersist';
 
 interface Props {
   children: ReactNode;
@@ -31,11 +30,6 @@ export class PageErrorBoundary extends Component<Props, { failed: boolean }> {
       }
     });
     console.error('[PageErrorBoundary]', error, info);
-    // P2-08 (2026-12): the offline copy outlives a deploy now. If this
-    // start drew from a copy another build saved, that copy may have a
-    // shape this build cannot draw: it is dropped, and the page tried
-    // once more from what the server sends.
-    if (dropUnprovenCopy()) this.setState({ failed: false });
   }
 
   override render(): ReactNode {

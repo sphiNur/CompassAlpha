@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { decide, type ActorCtx, type OrderCommand } from './commands';
 import { apply, emptyState } from './state';
 import type { OrderEvent } from './events';
-import { changedByOthersSince, frozenDateProblem, isPastBusinessDate } from './staleness';
+import { changedByOthersSince, isPastBusinessDate } from './staleness';
 import { fixedClock } from '../shared/clock';
 import { manager, orderStepper, sku, staff } from '../testing';
 
@@ -144,25 +144,5 @@ describe('isPastBusinessDate (CA-25 offline replay)', () => {
     expect(isPastBusinessDate('2026-09-30', '2026-10-01')).toBe(true);
     expect(isPastBusinessDate('2026-10-21', '2026-10-21')).toBe(false);
     expect(isPastBusinessDate('2026-10-22', '2026-10-21')).toBe(false);
-  });
-});
-
-describe('frozenDateProblem (the date a device froze into a new draft)', () => {
-  test("the store's day: nothing wrong", () => {
-    expect(frozenDateProblem('2026-10-21', '2026-10-21')).toBeNull();
-  });
-
-  test('a day that has passed: an offline write replayed too late', () => {
-    expect(frozenDateProblem('2026-10-20', '2026-10-21')).toBe('past');
-    expect(frozenDateProblem('2026-09-30', '2026-10-01')).toBe('past');
-  });
-
-  test('a day that has not come: a device clock running ahead (ORD-11)', () => {
-    expect(frozenDateProblem('2026-10-22', '2026-10-21')).toBe('ahead');
-    expect(frozenDateProblem('2027-01-01', '2026-12-31')).toBe('ahead');
-  });
-
-  test('no date sent: the server names the day itself', () => {
-    expect(frozenDateProblem(undefined, '2026-10-21')).toBeNull();
   });
 });

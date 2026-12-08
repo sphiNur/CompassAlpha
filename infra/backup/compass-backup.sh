@@ -12,10 +12,6 @@
 #   5. Rotates: deletes local dumps older than $RETENTION_DAYS (default 14)
 #   6. Optionally uploads to S3-compatible storage if BACKUP_S3_BUCKET is
 #      set in .env (works with Yandex / Tencent / MinIO / AWS via aws CLI)
-#   7. Optionally calls BACKUP_HEARTBEAT_URL once everything above worked,
-#      so a service that expects the call every night can say when a
-#      night is missing (the unit's OnFailure= only covers a run that
-#      started and failed)
 #
 # Designed to be run by systemd timer (see compass-backup.timer).
 # Exit non-zero on any failure so systemctl status surfaces it.
@@ -89,7 +85,6 @@ fi
 BACKUP_S3_BUCKET=$(env_get BACKUP_S3_BUCKET)
 BACKUP_S3_PREFIX=$(env_get BACKUP_S3_PREFIX)
 BACKUP_S3_ENDPOINT=$(env_get BACKUP_S3_ENDPOINT)
-BACKUP_HEARTBEAT_URL=$(env_get BACKUP_HEARTBEAT_URL)
 
 # --- Prep dir ---------------------------------------------------------------
 mkdir -p "$BACKUP_DIR"
@@ -170,24 +165,6 @@ if [[ -n "${BACKUP_S3_BUCKET:-}" ]]; then
       echo "[backup] ERROR: S3 upload failed — no off-site copy (local dump kept: $DUMP)" >&2
       exit 1
     fi
-  fi
-else
-  # Said every night, so the journal never reads as if there were one.
-  echo "[backup] no off-site copy: BACKUP_S3_BUCKET is not set (the dump is only on this disk)"
-fi
-
-# --- Optional: heartbeat ----------------------------------------------------
-# Only after everything above worked, the off-site copy included. The URL
-# goes to curl on its standard input: it is the only secret of such a
-# service. A heartbeat that cannot be sent does not fail the run (the dump
-# is good, and a failed unit stops deploys): the service at the other end
-# reports the missing call, and this line is in the journal.
-if [[ -n "${BACKUP_HEARTBEAT_URL:-}" ]]; then
-  if printf 'url = "%s"\n' "$BACKUP_HEARTBEAT_URL" | curl --config - \
-    --silent --show-error --fail --max-time 10 --retry 3 --output /dev/null; then
-    echo "[backup] heartbeat sent"
-  else
-    echo "[backup] WARNING: heartbeat not sent (the backup itself is done: $DUMP)" >&2
   fi
 fi
 

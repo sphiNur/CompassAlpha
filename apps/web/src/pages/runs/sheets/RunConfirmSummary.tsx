@@ -63,17 +63,6 @@ export function RunConfirmSummary({ summary }: { summary: ConfirmSummary }) {
           </Card>
         </section>
       ) : null}
-      {summary.overbought ? (
-        <Banner tone="warn" data-testid="run-confirm-overbought">
-          <p>{summary.overbought.summary}</p>
-          <ul>
-            {summary.overbought.lines.map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
-          </ul>
-          {summary.overbought.more ? <p>{summary.overbought.more}</p> : null}
-        </Banner>
-      ) : null}
       {summary.receipt ? (
         <Banner tone="warn">
           <p>{summary.receipt.summary}</p>

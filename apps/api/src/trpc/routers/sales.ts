@@ -50,8 +50,6 @@ import {
   SaleRecordInputSchema,
   SaleVoidInputSchema,
   SalesRangeInputSchema,
-  businessDate,
-  dayStartClock,
   milliQtyFixed,
   mulQty,
   normalizeQty,
@@ -62,7 +60,7 @@ import {
   type SalesRangeInput,
 } from '@compass/contracts';
 import { SALES_LIST_CAP } from '@compass/contracts/limits';
-import { nextDate, zonedTimeToUtc } from '@compass/domain';
+import { nextDate, todayInTz, zonedTimeToUtc } from '@compass/domain';
 import { authedProcedure, idempotentMutation, router } from '../trpc';
 import {
   assertActorAssignedToStore,
@@ -118,24 +116,17 @@ export function buildSaleReversal(
  * store's business timezone (store.timezone || org timezone — the same
  * resolution settlement.ts uses), not UTC. Returns a half-open
  * [from, toExclusive) instant range. Exported for unit tests.
- *
- * P2-07 (2026-12): a business day runs from the store's start of day to
- * the same time the next day (`dayStartsAt`, midnight by default), and
- * "today" is the store's business date, so a sale at 01:00 in a store
- * whose day starts at 05:00 is in the list of the evening it belongs to.
  */
 export function salesListRange(
   tz: string,
   fromDate: string | undefined,
   toDate: string | undefined,
   now: Date = new Date(),
-  dayStartsAt?: string | null,
 ): { from: Date; toExclusive: Date } {
-  const today = businessDate(now, tz, dayStartsAt);
-  const start = dayStartClock(dayStartsAt);
+  const today = todayInTz(tz, now);
   return {
-    from: zonedTimeToUtc(fromDate ?? today, start, tz),
-    toExclusive: zonedTimeToUtc(nextDate(toDate ?? today), start, tz),
+    from: zonedTimeToUtc(fromDate ?? today, '00:00', tz),
+    toExclusive: zonedTimeToUtc(nextDate(toDate ?? today), '00:00', tz),
   };
 }
 
@@ -167,14 +158,12 @@ async function salesRangeFor(
   const store = await tx.query.stores.findFirst({
     where: (st, { eq: eq2, and: and2 }) =>
       and2(eq2(st.id, input.storeId), eq2(st.orgId, session.orgId)),
-    columns: { timezone: true, businessDayStartsAt: true },
+    columns: { timezone: true },
   });
   return salesListRange(
     storeTimeZone(store?.timezone, session.orgTimezone),
     input.fromDate,
     input.toDate,
-    new Date(),
-    store?.businessDayStartsAt,
   );
 }
 

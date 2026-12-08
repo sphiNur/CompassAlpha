@@ -151,12 +151,7 @@ export async function resolveRunCreateStoreScope(
   );
 }
 
-/**
- * The stores a member belongs to: assigned to, or holding a role there.
- * Unlike `getActorStoreIds` this has no "everywhere" answer: someone who
- * runs the organisation and is assigned to no store belongs to none.
- */
-export async function loadAssignedStoreIds(db: DB, memberId: string): Promise<string[]> {
+async function loadAssignedStoreIds(db: DB, memberId: string): Promise<string[]> {
   const now = new Date();
   const [msaRows, roleScopeRows] = await Promise.all([
     db

@@ -43,7 +43,6 @@ import {
   wantsDevPersonaPicker,
 } from './launch';
 import { showSignInSpinner, signInInFlight } from './signInPhase';
-import { reopenAdvice } from './loginData';
 
 const AUTH_WAIT_TIMEOUT_MS = 10_000;
 
@@ -392,18 +391,6 @@ export function useSignIn() {
     },
     personaPending: devPersonaLogin.isPending,
     browserLoginPending: nonTelegramLogin.isPending,
-    /**
-     * Telegram's sign-in data was refused: the app has to be closed and
-     * opened again to get new data (loginData.ts).
-     */
-    reopen: reopenAdvice({
-      inTelegram: hasTelegramInitData,
-      errorKey: error?.key ?? null,
-      initData: getTg()?.initData ?? '',
-      now: Date.now(),
-    }),
-    /** Close the Mini App; the person opens it again from the chat. */
-    closeApp: () => getTg()?.close(),
     /** The launch invite failed inside Telegram: it can be tried again. */
     canRetryInvite: Boolean(inviteToken && hasTelegramInitData && error),
     signInWithTelegram: () => {

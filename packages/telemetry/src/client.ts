@@ -17,8 +17,6 @@ type KeptStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 interface LoggerConfig {
   appVersion: string;
-  /** What the app runs on, sent as every event's `platform` (32 characters). */
-  platform?: string;
   flushIntervalMs?: number;
   bufferLimit?: number;
   dedupeWindowMs?: number;
@@ -33,12 +31,6 @@ interface LoggerConfig {
   maxBatchBytes: number;
   /** Where unsent events wait for the next start; default `sessionStorage`. */
   storage?: KeptStorage | null;
-  /**
-   * How long an event logged as `quiet` may wait for a send of its own,
-   * and how many events may wait before one goes anyway. See `log`.
-   */
-  quietSendMs?: number;
-  quietSendEvents?: number;
 }
 
 const DEFAULTS = {
@@ -47,8 +39,6 @@ const DEFAULTS = {
   dedupeWindowMs: 200,
   storageKey: 'compass.session',
   includeDebug: true,
-  quietSendMs: 60_000,
-  quietSendEvents: 40,
 };
 
 const MAX_PENDING = 500;
@@ -76,12 +66,6 @@ class Logger {
   /** Bytes of keepalive bodies sent on hide and not answered yet (MWD-01). */
   private keepaliveBytes = 0;
   private storage: KeptStorage | null;
-  /** The queue holds something the next tick of the timer sends. */
-  private due = false;
-  /** When the oldest quiet event since the last send was logged. */
-  private quietSince: number | null = null;
-  /** Run before the send on hide, so what they log goes with it. */
-  private beforeHide = new Set<() => void>();
 
   constructor(config: LoggerConfig) {
     const storage =
@@ -97,50 +81,22 @@ class Logger {
         window.sessionStorage?.getItem(this.config.storageKey)) ||
       makeSessionId();
     this.pending = this.takeKept();
-    this.due = this.pending.length > 0;
     if (typeof window !== 'undefined') {
       window.sessionStorage?.setItem(this.config.storageKey, this.session);
-      window.addEventListener('pagehide', () => this.hide());
+      // flush() catches its own failures (it requeues or drops the batch).
+      window.addEventListener('pagehide', () => void this.flush(true));
       window.addEventListener('online', () => void this.flush());
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden') this.hide();
+        if (document.visibilityState === 'hidden') void this.flush(true);
         // Back in view: the queue in memory is the copy again.
         else this.keep([]);
       });
     }
-    this.timer = setInterval(() => this.tick(), this.config.flushIntervalMs);
+    this.timer = setInterval(() => void this.flush(), this.config.flushIntervalMs);
   }
 
   setTransport(t: Transport): void {
     this.transport = t;
-  }
-
-  /**
-   * `fn` runs when the page is hidden or going away, before the queue is
-   * sent: a listener of its own would run after the send, and its events
-   * would wait for a next start that a closed Mini App never has.
-   */
-  /** What the app runs on, for every event logged from now on (32 characters). */
-  setPlatform(platform: string): void {
-    this.config.platform = platform.slice(0, 32);
-  }
-
-  onHide(fn: () => void): () => void {
-    this.beforeHide.add(fn);
-    return () => this.beforeHide.delete(fn);
-  }
-
-  /** The page is hidden or going away: last words, then the send. */
-  hide(): void {
-    for (const fn of this.beforeHide) {
-      try {
-        fn();
-      } catch {
-        /* one listener must not cost the others their send */
-      }
-    }
-    // flush() catches its own failures (it requeues or drops the batch).
-    void this.flush(true);
   }
 
   getSessionId(): string {
@@ -156,17 +112,7 @@ class Logger {
     return this.ring;
   }
 
-  /**
-   * `quiet`: an event nobody waits for (usage counts: a page opened, a
-   * step done). It does not ask for a send of its own at the next tick.
-   * It goes with the next event that does, when the page is hidden, or
-   * once it has waited `quietSendMs` or `quietSendEvents` are waiting.
-   * Sent every tick, a person moving between pages made a request every
-   * 5 s: twelve a minute for each device against the server's 60 a minute
-   * for an address, which several phones behind one address share with
-   * the error reports.
-   */
-  log(level: LogLevel, kind: string, partial: Omit<LogEvent, 'sessionId' | 'level' | 'kind' | 'clientTs' | 'appVersion'>, opts?: { quiet?: boolean }): void {
+  log(level: LogLevel, kind: string, partial: Omit<LogEvent, 'sessionId' | 'level' | 'kind' | 'clientTs' | 'appVersion'>): void {
     if (!this.config.includeDebug && level === 'debug') return;
     const evt: LogEvent = {
       sessionId: this.session,
@@ -174,7 +120,6 @@ class Logger {
       kind,
       clientTs: Date.now(),
       appVersion: this.config.appVersion,
-      ...(this.config.platform ? { platform: this.config.platform } : {}),
       ...partial,
     };
     const fingerprint = `${kind}|${evt.action ?? ''}|${evt.target ?? ''}|${evt.errorMsg ?? ''}`;
@@ -189,22 +134,7 @@ class Logger {
     // Bounded: with no transport, or a server that stays down, this
     // would otherwise grow for as long as the page lives.
     if (this.pending.length > MAX_PENDING) this.pending.shift();
-    if (opts?.quiet) this.quietSince ??= evt.clientTs;
-    else this.due = true;
     for (const fn of this.listeners) fn([evt]);
-  }
-
-  /**
-   * The timer's turn: sends when the queue holds something that should not
-   * wait (see `log`). `flush()` itself always sends everything.
-   */
-  tick(now: number = Date.now()): void {
-    if (this.pending.length === 0) return;
-    const waitedEnough =
-      this.quietSince !== null && now - this.quietSince >= this.config.quietSendMs;
-    if (this.due || waitedEnough || this.pending.length >= this.config.quietSendEvents) {
-      void this.flush();
-    }
   }
 
   /**
@@ -221,8 +151,6 @@ class Logger {
     }
     const transport = this.transport;
     if (!transport || this.pending.length === 0) return;
-    this.due = false;
-    this.quietSince = null;
     const batches = logBatches(
       this.pending.splice(0, this.pending.length),
       this.config.maxBatchEvents,
@@ -240,8 +168,6 @@ class Logger {
         if (this.pending.length > MAX_PENDING) {
           this.pending.splice(0, this.pending.length - MAX_PENDING);
         }
-        // Tried again at the next tick, as before.
-        this.due = true;
         console.warn('[telemetry] flush failed', err);
         this.keepIfHidden();
         return;
@@ -288,7 +214,6 @@ class Logger {
             // else (still here after all): queue it again.
             if (err instanceof BatchRefused) return;
             this.pending.unshift(...raw);
-            this.due = true;
             if (this.pending.length > MAX_PENDING) {
               this.pending.splice(0, this.pending.length - MAX_PENDING);
             }
@@ -300,9 +225,6 @@ class Logger {
       }
       this.pending.splice(0, taken);
     }
-    // What did not fit goes at the first tick after the page is back.
-    this.due = this.pending.length > 0;
-    this.quietSince = null;
     this.keep(this.pending);
   }
 

@@ -227,17 +227,12 @@ export const EjectSessionInputSchema = SimpleRunCommandSchema.extend({
 });
 
 // ---- Reversal command inputs (added 2026-05-03) ---------------------
-// A reversal may carry a free-text reason, kept in the event so the log
-// can answer "why did this change?".
+// Every reversal carries a free-text reason — server-side enforced
+// non-empty so the audit log can answer "why did this change?". The UI
+// presents this as a small text field on the confirm sheet.
 
-/**
- * 2026-12: the reason is optional (was min(1)); '' when none. A changed
- * purchase record is already in the log with who changed it, when, and
- * the figures before and after; a required sentence on top of that was
- * typed as filler at the market, and blocked the save until it was.
- */
 export const RevisePurchaseInputSchema = PurchaseItemInputSchema.extend({
-  reason: z.string().trim().max(500).optional().default(''),
+  reason: z.string().min(1).max(500),
 });
 
 /** Simplification (2026-11-13): the reason is optional (was min(1)); '' when none. */

@@ -12,9 +12,8 @@ import { importSettingsSheet } from './pageChunks';
 import { PageErrorBoundary } from './PageErrorBoundary';
 import { BottomNav, showsNav, useNavBadges } from './shell/BottomNav';
 import { GroupSwitch } from './shell/GroupSwitch';
-import { ShellHeader } from './shell/ShellHeader';
 import { entryKeyFor, groupEntries, memberToOpen, membersAround } from './shell/tabGroups';
-import { useNavStore, type Tab } from '../stores/navStore';
+import type { Tab } from '../stores/navStore';
 import { MoreNavContext } from './shell/moreNav';
 import { LiveAnnouncer } from './shell/LiveAnnouncer';
 import { navLayout } from './shell/navLayout';
@@ -29,7 +28,6 @@ import { SwipePager } from './shell/SwipePager';
 import { MORE_TAB, shellTabs, TABS_WITH_OWN_H1 } from './shell/tabs';
 import { TopVeil, topInset } from './shell/TopBar';
 import { isInTelegram } from '../lib/telegram';
-import { usage } from '../lib/usage';
 import { usePagePrefetch } from './shell/usePagePrefetch';
 import { useShellTab } from './shell/useShellTab';
 
@@ -84,12 +82,6 @@ function ShellInner() {
     ...(layout.morePage ? [MORE_TAB] : []),
   ];
   const { tab, selectTab, changeTab, mainRef, saveScroll } = useShellTab(visible);
-  // Which page is on screen, for the usage events (lib/usage.ts); an
-  // admin page is named with its section.
-  const adminSection = useNavStore((s) => s.adminSection);
-  useEffect(() => {
-    usage().openPage(tab === 'admin' || tab === 'more' ? `${tab}:${adminSection}` : tab);
-  }, [tab, adminSection]);
   // The bar's item for the open tab, and the group it is open in.
   const navTab = entryKeyFor(tab, entries);
   const groupMembers = membersAround(tab, entries);
@@ -146,7 +138,8 @@ function ShellInner() {
 
   // The settings sheet: profile, language, about, and the page's own menu
   // (M1.6, 2026-05-06). Telegram's gear in the bot's ⋯ menu opens it, and
-  // so does the button on every page's first line (ShellHeader, 2026-12).
+  // so does the top bar: inside Telegram its ⋮ button, left of Telegram's
+  // ⋯ (UX-09, 2026-11-14); in a browser, the button with the org name.
   // It loads on the first open (pageChunks.ts) and then stays mounted, so
   // it closes with its animation.
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -233,18 +226,6 @@ function ShellInner() {
           {tabLabel && !TABS_WITH_OWN_H1.has(tab) && !(tab === 'more' && layout.admin) ? (
             <h1 className="sr-only">{tabLabel}</h1>
           ) : null}
-          {/* 2026-12: the page's first line: its section's page switch and
-            the Settings button (ShellHeader.tsx). */}
-          <ShellHeader onOpenSettings={openSettings}>
-            {groupMembers.length > 1 ? (
-              <GroupSwitch
-                members={groupMembers.flatMap((k) => memberTabs.filter((t) => t.key === k))}
-                tab={tab}
-                badges={tabBadges}
-                onSelect={selectTab}
-              />
-            ) : null}
-          </ShellHeader>
           {/* SHL-3 (2026-10-30): a member whose roles open no tab got an
             empty bar over the order page. */}
           {visible.length > 0 ? (
@@ -277,6 +258,14 @@ function ShellInner() {
                   onOpenSettings: browserSettings ? openSettings : undefined,
                 }}
               >
+                {groupMembers.length > 1 ? (
+                  <GroupSwitch
+                    members={groupMembers.flatMap((k) => memberTabs.filter((t) => t.key === k))}
+                    tab={tab}
+                    badges={tabBadges}
+                    onSelect={selectTab}
+                  />
+                ) : null}
                 {PAGES[tab]()}
               </MoreNavContext.Provider>
             </PageErrorBoundary>

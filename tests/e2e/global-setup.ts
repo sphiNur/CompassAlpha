@@ -22,11 +22,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SCHEMAS = [...APP_SCHEMAS, 'drizzle'];
 
 /** pnpm at the repository root, against the run's database. */
-export function pnpmAtRoot(args: string[], env: Record<string, string> = {}): void {
+export function pnpmAtRoot(args: string[]): void {
   execFileSync('pnpm', args, {
     cwd: ROOT,
     stdio: ['ignore', 'ignore', 'inherit'],
-    env: { ...process.env, ...env, DATABASE_URL, DATABASE_URL_DIRECT: DATABASE_URL },
+    env: { ...process.env, DATABASE_URL, DATABASE_URL_DIRECT: DATABASE_URL },
   });
 }
 

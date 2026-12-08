@@ -7,8 +7,6 @@
  *   - `enqueue(proc, input)` — enqueue a write directly (used by host)
  *   - `sendQueued(…)`    — send a write with its entry stored first
  *   - `flush()`          — trigger an immediate replay attempt
- *   - `retryHeld()` / `discardHeld()` — for the writes that could not be
- *                          sent (`pendingEntries[].held`)
  *   - `savingSlow`       — a write has waited long for its answer
  *   - `online`           — current connectivity
  *
@@ -17,11 +15,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useOnline } from './useOnline';
 import {
-  discardHeld,
   enqueueWrite,
   flushOutbox,
   readPendingWrites,
-  retryHeld,
   sendQueuedWrite,
   slowWriteCount,
   subscribeOutbox,
@@ -62,10 +58,6 @@ interface UseOfflineQueueResult {
     idempotencyKey?: string,
   ): Promise<number>;
   flush(): Promise<void>;
-  /** P2-08: try the writes that could not be sent again, now. */
-  retryHeld(): Promise<void>;
-  /** P2-08: remove them (after the person confirmed). Resolves to how many. */
-  discardHeld(): Promise<number>;
   online: boolean;
 }
 
@@ -111,8 +103,6 @@ export function useOfflineQueue(): UseOfflineQueueResult {
     enqueue: enqueueWrite,
     sendQueued: sendQueuedWrite,
     flush: flushOutbox,
-    retryHeld,
-    discardHeld,
     online,
   };
 }

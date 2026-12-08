@@ -17,7 +17,7 @@ import {
   NotAnApiAnswerError,
   notAnApiAnswerStatus,
 } from '../../networkError';
-import { classifyReplayError, replayCountsTowardGiveUp, saysLater, staysQueued } from '../policy';
+import { classifyReplayError, replayCountsTowardGiveUp, staysQueued } from '../policy';
 import { useAuthStore } from '../../../stores/authStore';
 
 const realFetch = globalThis.fetch;
@@ -60,8 +60,8 @@ describe('a replay refused by an error page', () => {
   // As tRPC hands it to the caller: the thrown error is kept as `cause`.
   const refused = (status: number) => TRPCClientError.from(new NotAnApiAnswerError(status));
 
-  it('counts toward being held, with backoff, instead of blocking the queue for good', () => {
-    for (const status of [400, 403, 404, 413]) {
+  it('counts toward giving up, with backoff, instead of blocking the queue for good', () => {
+    for (const status of [400, 403, 404, 413, 500]) {
       expect(notAnApiAnswerStatus(refused(status))).toBe(status);
       expect(classifyReplayError(undefined, 'run.purchaseItem', 0)).toBe('retry');
       expect(replayCountsTowardGiveUp(refused(status))).toBe(true);
@@ -71,18 +71,6 @@ describe('a replay refused by an error page', () => {
   it('408 and 429 mean "later": the entry stays queued without counting', () => {
     expect(replayCountsTowardGiveUp(refused(408))).toBe(false);
     expect(replayCountsTowardGiveUp(refused(429))).toBe(false);
-  });
-
-  // P2-08 (2026-12): the page of a gateway that could not reach the
-  // server (the tunnel is down) is about the server, not about the write.
-  it('a 5xx page means "later" too', () => {
-    for (const status of [500, 502, 503, 504, 530]) {
-      expect(replayCountsTowardGiveUp(refused(status))).toBe(false);
-      expect(saysLater(refused(status))).toBe(true);
-    }
-    expect(saysLater(refused(408))).toBe(true);
-    expect(saysLater(refused(429))).toBe(true);
-    expect(saysLater(refused(413))).toBe(false);
   });
 
   it('changes nothing for failures that carry a tRPC code or got no answer', () => {

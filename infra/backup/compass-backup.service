@@ -4,9 +4,6 @@ Description=CompassAlpha nightly Postgres backup
 # after a server restart.
 After=network-online.target postgresql.service
 Wants=network-online.target
-# A failed run tells the owner (infra/alert/compass-alert.sh; it sends
-# nothing until ALERT_TELEGRAM_CHAT_ID is set in the server's .env).
-OnFailure=compass-alert@%n.service
 
 [Service]
 Type=oneshot

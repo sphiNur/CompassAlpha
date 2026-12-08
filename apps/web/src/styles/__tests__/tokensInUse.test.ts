@@ -25,9 +25,8 @@ const light = themeOf({ 'data-theme': 'native' });
  * Custom properties the app sets from JavaScript (no stylesheet declares
  * them; every reader has a fallback): the Telegram chrome insets
  * (hooks/useTelegramChromeInsets.ts), the MainButton height
- * (lib/mainButtonInset.ts), the top inset the page scrolls under
- * (Shell.tsx, from app/shell/TopBar.tsx) and how many items the bottom
- * bar has (app/shell/BottomNav.tsx).
+ * (lib/mainButtonInset.ts) and the top inset the page scrolls under
+ * (Shell.tsx, from app/shell/TopBar.tsx).
  */
 const RUNTIME_VARS = [
   '--app-chrome-reserve',
@@ -36,7 +35,6 @@ const RUNTIME_VARS = [
   '--app-chrome-pad-right',
   '--app-main-btn-h',
   '--app-top-inset',
-  '--app-nav-items',
 ];
 
 describe('colour tokens in use', () => {
@@ -171,8 +169,7 @@ describe('WALK-03: tap areas the pages draw themselves', () => {
     const short: string[] = [];
     for (const [file, src] of tsx()) {
       for (const m of src.matchAll(/<summary\b[^>]*>/g)) {
-        // `min-h-tap` is the new interface's name for 44 (tailwind.preset.js, NEXT_SPACING).
-        if (!/hit-44|min-h-11|min-h-tap|min-h-\[var\(--control-h\)\]/.test(m[0]))
+        if (!/hit-44|min-h-11|min-h-\[var\(--control-h\)\]/.test(m[0]))
           short.push(`${file}: ${m[0]}`);
       }
     }

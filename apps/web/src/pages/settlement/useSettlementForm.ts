@@ -349,7 +349,6 @@ export function useSettlementForm() {
       void utils.settlement.revisions.invalidate({ settlementId: saved.id });
       // DX-SHL-23: the 日结 tab's "not filed today" dot.
       void utils.nav.counts.invalidate();
-      void utils.home.today.invalidate();
     },
     onError: (error) => {
       // Review CONF-12: only a version saved elsewhere is a conflict. "The

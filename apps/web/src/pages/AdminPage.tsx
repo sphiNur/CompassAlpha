@@ -342,9 +342,7 @@ export function AdminPage() {
         {section === 'operations' && opsSub === 'priceReport' ? <PriceReportSection /> : null}
         {section === 'operations' && opsSub === 'finance' ? <FinanceSection /> : null}
         {section === 'operations' && opsSub === 'maintenance' && maintenanceOn ? (
-          <div data-testid="admin-maintenance">
-            <MaintenanceSection />
-          </div>
+          <MaintenanceSection />
         ) : null}
         {section === 'attendance' ? <AttendanceAdmin /> : null}
         {section === 'platform' ? <PlatformSection /> : null}
@@ -369,20 +367,14 @@ export function AdminPage() {
             {isOrgAdmin ? (
               <SectionRow
                 icon={<IconWorkspace size={20} />}
-                label={
-                  <span data-testid="admin-section-organization">
-                    {i18n.t('admin.section.organization')}
-                  </span>
-                }
+                label={i18n.t('admin.section.organization')}
                 hint={i18n.t('admin.section.organizationHint')}
                 onClick={() => setSection('organization')}
               />
             ) : null}
             <SectionRow
               icon={<IconPeople size={20} />}
-              label={
-                <span data-testid="admin-section-stores">{i18n.t('admin.section.stores')}</span>
-              }
+              label={i18n.t('admin.section.stores')}
               hint={i18n.t('admin.section.storesHint')}
               onClick={() => setSection('stores')}
             />
@@ -393,9 +385,7 @@ export function AdminPage() {
             {invites ? (
               <SectionRow
                 icon={<IconShare size={20} />}
-                label={
-                  <span data-testid="admin-section-invite">{i18n.t('admin.section.invite')}</span>
-                }
+                label={i18n.t('admin.section.invite')}
                 hint={
                   inviteChoice.stores.length === 1
                     ? i18n.t('admin.section.inviteHint', { store: inviteChoice.stores[0]!.name })
@@ -411,11 +401,7 @@ export function AdminPage() {
             {isOrgAdmin ? (
               <SectionRow
                 icon={<IconShield size={20} />}
-                label={
-                  <span data-testid="admin-section-permissions">
-                    {i18n.t('admin.section.permissions')}
-                  </span>
-                }
+                label={i18n.t('admin.section.permissions')}
                 hint={i18n.t('admin.section.permissionsHint')}
                 onClick={() => setSection('permissions')}
               />
@@ -423,9 +409,7 @@ export function AdminPage() {
             {seesCatalog ? (
               <SectionRow
                 icon={<IconCatalog size={20} />}
-                label={
-                  <span data-testid="admin-section-catalog">{i18n.t('admin.section.catalog')}</span>
-                }
+                label={i18n.t('admin.section.catalog')}
                 hint={i18n.t('admin.section.catalogHint')}
                 onClick={() => setSection('catalog')}
               />
@@ -433,11 +417,7 @@ export function AdminPage() {
             {seesAttendance ? (
               <SectionRow
                 icon={<IconAttendance size={20} />}
-                label={
-                  <span data-testid="admin-section-attendance">
-                    {i18n.t('admin.section.attendance')}
-                  </span>
-                }
+                label={i18n.t('admin.section.attendance')}
                 hint={
                   enrollWaiting > 0
                     ? i18n.t('admin.section.attendanceEnrollHint', { n: enrollWaiting })
@@ -448,11 +428,7 @@ export function AdminPage() {
             ) : null}
             <SectionRow
               icon={<IconActivity size={20} />}
-              label={
-                <span data-testid="admin-section-operations">
-                  {i18n.t('admin.section.operations')}
-                </span>
-              }
+              label={i18n.t('admin.section.operations')}
               hint={i18n.t('admin.section.operationsHint')}
               onClick={() => setSection('operations')}
             />
@@ -461,9 +437,7 @@ export function AdminPage() {
         {isPlatformAdmin ? (
           <SectionRow
             icon={<IconShield size={20} />}
-            label={
-              <span data-testid="admin-section-platform">{i18n.t('admin.section.platform')}</span>
-            }
+            label={i18n.t('admin.section.platform')}
             hint={i18n.t('admin.section.platformHint')}
             onClick={() => setSection('platform')}
           />
@@ -541,24 +515,22 @@ function OperationsHome({
   return (
     <ul className={cn('mx-4 mt-2 mb-6', rowGroupClass)} role="list">
       <SectionRow
-        label={<span data-testid="admin-sub-activity">{i18n.t('admin.subsection.activity')}</span>}
+        label={i18n.t('admin.subsection.activity')}
         hint={i18n.t('admin.subsection.activityHint')}
         onClick={() => onPick('activity')}
       />
       <SectionRow
-        label={<span data-testid="admin-sub-history">{i18n.t('admin.subsection.history')}</span>}
+        label={i18n.t('admin.subsection.history')}
         hint={i18n.t('admin.subsection.historyHint')}
         onClick={() => onPick('history')}
       />
       <SectionRow
-        label={<span data-testid="admin-sub-audit">{i18n.t('admin.subsection.audit')}</span>}
+        label={i18n.t('admin.subsection.audit')}
         hint={i18n.t('admin.subsection.auditHint')}
         onClick={() => onPick('adminAudit')}
       />
       <SectionRow
-        label={
-          <span data-testid="admin-sub-priceReport">{i18n.t('admin.subsection.priceReport')}</span>
-        }
+        label={i18n.t('admin.subsection.priceReport')}
         hint={i18n.t('admin.subsection.priceReportHint')}
         onClick={() => onPick('priceReport')}
       />
@@ -566,7 +538,7 @@ function OperationsHome({
           date range / supplier / store. Lives next to Price Report
           because both are read-only analytical views. */}
       <SectionRow
-        label={<span data-testid="admin-sub-finance">{i18n.t('admin.subsection.finance')}</span>}
+        label={i18n.t('admin.subsection.finance')}
         hint={i18n.t('admin.subsection.financeHint')}
         onClick={() => onPick('finance')}
       />
@@ -581,11 +553,7 @@ function OperationsHome({
       {isSuperAdmin && import.meta.env.VITE_ENABLE_MAINTENANCE === '1' ? (
         <SectionRow
           icon={<IconMaintenance size={20} />}
-          label={
-            <span data-testid="admin-sub-maintenance">
-              {i18n.t('admin.subsection.maintenance')}
-            </span>
-          }
+          label={i18n.t('admin.subsection.maintenance')}
           hint={i18n.t('admin.subsection.maintenanceHint')}
           tone="warn"
           onClick={() => onPick('maintenance')}
@@ -938,25 +906,21 @@ function CatalogHome({ onPick }: { onPick: (s: CatalogSub) => void }) {
     <ul className={cn('mx-4 mt-2', rowGroupClass)} role="list">
       <li>
         <ListRow
-          label={
-            <span data-testid="admin-sub-categories">{i18n.t('admin.subsection.categories')}</span>
-          }
+          label={i18n.t('admin.subsection.categories')}
           hint={i18n.t('admin.subsection.categoriesHint')}
           onClick={() => onPick('categories')}
         />
       </li>
       <li>
         <ListRow
-          label={<span data-testid="admin-sub-skus">{i18n.t('admin.subsection.skus')}</span>}
+          label={i18n.t('admin.subsection.skus')}
           hint={i18n.t('admin.subsection.skusHint')}
           onClick={() => onPick('skus')}
         />
       </li>
       <li>
         <ListRow
-          label={
-            <span data-testid="admin-sub-suppliers">{i18n.t('admin.subsection.suppliers')}</span>
-          }
+          label={i18n.t('admin.subsection.suppliers')}
           hint={i18n.t('admin.subsection.suppliersHint')}
           onClick={() => onPick('suppliers')}
         />
@@ -966,7 +930,7 @@ function CatalogHome({ onPick }: { onPick: (s: CatalogSub) => void }) {
           SKU list doesn't get cluttered with menu-only entries. */}
       <li>
         <ListRow
-          label={<span data-testid="admin-sub-dishes">{i18n.t('admin.subsection.dishes')}</span>}
+          label={i18n.t('admin.subsection.dishes')}
           hint={i18n.t('admin.subsection.dishesHint')}
           onClick={() => onPick('dishes')}
         />
@@ -977,11 +941,7 @@ function CatalogHome({ onPick }: { onPick: (s: CatalogSub) => void }) {
           is attached to a run automatically (CMP-CAT-3). */}
       <li>
         <ListRow
-          label={
-            <span data-testid="admin-sub-expenseTemplates">
-              {i18n.t('admin.subsection.expenseTemplates')}
-            </span>
-          }
+          label={i18n.t('admin.subsection.expenseTemplates')}
           hint={i18n.t('admin.subsection.expenseTemplatesHint')}
           onClick={() => onPick('expenseTemplates')}
         />

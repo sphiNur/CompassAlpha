@@ -88,7 +88,7 @@ export function DetailLineFrame({
 }) {
   const i18n = useI18n();
   return (
-    <div className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0" data-testid="detail-line">
+    <div className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
       <div className="flex items-center justify-between gap-3">
         <span className="text-old-label font-semibold text-[var(--c-fg-muted)]">{title}</span>
         {onRemove ? (

@@ -18,12 +18,8 @@ const ACTIVITY_KEYS: QueryKey[] = [
   ['admin', 'overview'],
 ];
 
-/**
- * DX-SHL-23 (2026-11-01): the bottom nav's badges count orders and runs.
- * P2-05 (2026-12): and so does the new interface's list of what waits
- * (`home.today`).
- */
-const NAV_KEYS: QueryKey[] = [['nav'], ['home']];
+/** DX-SHL-23 (2026-11-01): the bottom nav's badges count orders and runs. */
+const NAV_KEYS: QueryKey[] = [['nav']];
 
 export const ORDER_CHANGED_KEYS: QueryKey[] = [
   ['order'],

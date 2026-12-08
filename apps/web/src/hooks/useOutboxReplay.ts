@@ -24,7 +24,7 @@ import {
   flushOutbox,
   notifyOutboxChanged,
   registerReplayHandlers,
-  retryHeld,
+  requeueDropped,
   setOfflineDropHandler,
   type OfflineDropInfo,
 } from '../lib/outbox/engine';
@@ -34,15 +34,6 @@ import { droppedWhat, offlineDropText, offlineDropToastOptions } from '../lib/of
 import { isStaleVersionKey } from '../lib/conflict';
 import { useAuthStore } from '../stores/authStore';
 import { useI18n, useProductName } from './useI18n';
-
-/**
- * The replay as something App can mount once it has loaded this file
- * (P2-08: after start, so the outbox is not in the startup script).
- */
-export function OutboxReplay(): null {
-  useOutboxReplay();
-  return null;
-}
 
 export function useOutboxReplay(): void {
   const utils = trpc.useUtils();
@@ -65,21 +56,17 @@ function useOfflineDropToast(): (info: OfflineDropInfo) => void {
   const utils = trpc.useUtils();
   const productName = useProductName();
   return (info) => {
-    // The person discarded it themselves, a moment ago.
-    if (info.reason === 'discarded') return;
     const entry = info.entry;
     // UX-22: refused for a stale version → Refresh, as in useErrToast.
-    // Plan 2.4, P2-08: held after its retries → Retry tries the held
-    // writes now. The page's own line (PendingSyncNotice) keeps saying so
-    // after this notice is dismissed.
+    // Plan 2.4: given up on after its retries → Retry puts it back in line.
     const action =
       info.reason === 'rejected' && isStaleVersionKey(info.message)
         ? {
             label: i18n.t('common.refresh'),
             onClick: () => void queryClient.invalidateQueries(),
           }
-        : info.reason === 'held'
-          ? { label: i18n.t('common.retry'), onClick: () => void retryHeld() }
+        : info.reason === 'gaveup' && entry
+          ? { label: i18n.t('common.retry'), onClick: () => void requeueDropped(entry) }
           : undefined;
     // The catalogue the order, approval and receiving pages read (and the
     // query cache keeps across a reload).

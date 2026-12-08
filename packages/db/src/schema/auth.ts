@@ -225,10 +225,6 @@ export const members = authSchema.table(
     status: varchar('status', { length: 16 }).notNull().default('active'), // active|invited|suspended
     invitedBy: uuid('invited_by').references(() => users.id),
     joinedAt: timestamp('joined_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-    /** Which interface this person is shown: 'classic', 'next', or null
-     *  to follow their store or the default (migration 0076; the rules
-     *  are `shellVariant` in @compass/contracts). */
-    uiVariant: varchar('ui_variant', { length: 16 }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

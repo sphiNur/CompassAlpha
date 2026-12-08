@@ -141,7 +141,6 @@ export {
   IconSend,
   IconTruck,
   IconSettings,
-  IconGear,
   IconSearch,
   IconFilter,
 } from './components/NavIcon';

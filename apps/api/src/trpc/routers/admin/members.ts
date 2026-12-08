@@ -8,7 +8,6 @@ import {
   MemberSetStatusInputSchema,
   MemberRemoveInputSchema,
   MemberSetDisplayNameInputSchema,
-  asUiVariant,
 } from '@compass/contracts';
 import { authedProcedure } from '../../trpc';
 import { hub } from '../../../realtime/hub';
@@ -53,8 +52,6 @@ export const memberProcedures = {
           displayName: s.users.displayName,
           avatarUrl: s.users.avatarUrl,
           status: s.members.status,
-          // P2-02: the person's own interface setting (null: none).
-          uiVariant: s.members.uiVariant,
           joinedAt: s.members.joinedAt,
           lastSeenAt: s.users.lastSeenAt,
         })
@@ -184,7 +181,6 @@ export const memberProcedures = {
           displayName: r.displayName,
           avatarUrl: r.avatarUrl,
           status: r.status,
-          uiVariant: asUiVariant(r.uiVariant),
           joinedAt: r.joinedAt.toISOString(),
           lastSeenAt: r.lastSeenAt?.toISOString() ?? null,
           roles: (rolesByMember.get(r.memberId) ?? []).filter(

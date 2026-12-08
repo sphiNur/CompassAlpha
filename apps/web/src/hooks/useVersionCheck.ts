@@ -10,11 +10,7 @@
  * after the prompt, whatever the user was doing — so every deploy
  * refreshed the page under everyone online and discarded what they had
  * typed. The only unasked reload left is for an app that has been in the
- * background for a while with nothing to lose (see `mayAutoReload`), and,
- * since P2-03 (2026-12), for one that has just come back from such a
- * time away and has not been touched yet (`cameBack` in
- * lib/versionCheck.ts): a phone freezes a page it has put aside, so the
- * first reload may never have happened.
+ * background for a while with nothing to lose (see `mayAutoReload`).
  *
  * The build id lives in `<meta name="compass-build">` in index.html and
  * is interpolated by vite.config.ts at build time.
@@ -24,6 +20,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { getSheetCount, useToast } from '@compass/ui';
 import { useI18n } from './useI18n';
 import { runningBuildId } from '../lib/build';
+import { waitingWriteCount } from '../lib/outbox/engine';
 import { reloadApp } from '../lib/reload';
 import { versionCheck } from '../lib/versionCheck';
 
@@ -59,17 +56,9 @@ export function useVersionCheck(): void {
       // Review COREWEB2-22: this session's own waiting writes. The whole
       // outbox also holds other people's (kept for their own session for
       // up to a week), which held the background update back as long.
-      // P2-08: the outbox is loaded after start (App.tsx). If it cannot be
-      // loaded there is nothing here to wait for: the writes are in
-      // IndexedDB, and a reload keeps them.
-      queuedWrites: () =>
-        import('../lib/outbox/engine').then(
-          (m) => m.waitingWriteCount(),
-          () => 0,
-        ),
+      queuedWrites: waitingWriteCount,
       openSheets: () => getSheetCount(),
       mutationsInFlight: () => latest.current.queryClient.isMutating(),
-      lastInputAt: () => lastInputAt,
       prompt(reload) {
         const { toast: t, i18n: tr } = latest.current;
         t.show(tr.t('app.update.title'), {
@@ -83,10 +72,6 @@ export function useVersionCheck(): void {
       reload: (reason) => reloadApp(reason, running),
     });
 
-    let lastInputAt = 0;
-    const onInput = () => {
-      lastInputAt = Date.now();
-    };
     const check = () => void versions.check();
     const onVisibility = () => versions.visibilityChanged();
 
@@ -95,12 +80,8 @@ export function useVersionCheck(): void {
     const handle = setInterval(check, POLL_MS);
     window.addEventListener('focus', check);
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pointerdown', onInput, { capture: true, passive: true });
-    window.addEventListener('keydown', onInput, { capture: true, passive: true });
 
     return () => {
-      window.removeEventListener('pointerdown', onInput, { capture: true });
-      window.removeEventListener('keydown', onInput, { capture: true });
       clearTimeout(timer);
       clearInterval(handle);
       window.removeEventListener('focus', check);

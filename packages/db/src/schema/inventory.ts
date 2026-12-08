@@ -9,7 +9,6 @@ import {
   primaryKey,
   real,
   text,
-  time,
   timestamp,
   unique,
   uniqueIndex,
@@ -33,15 +32,6 @@ export const stores = inventorySchema.table(
     geoLat: decimal('geo_lat', { precision: 9, scale: 6 }),
     geoLng: decimal('geo_lng', { precision: 9, scale: 6 }),
     timezone: varchar('timezone', { length: 64 }),
-    /** The time of day this store's business day starts ("05:00:00");
-     *  before it, the business date is the calendar day before. Midnight
-     *  by default, which is the calendar day (migration 0075). Read through
-     *  `businessDate` in @compass/contracts, never compared by hand. */
-    businessDayStartsAt: time('business_day_starts_at').notNull().default('00:00'),
-    /** Which interface this store's people are shown: 'classic', 'next',
-     *  or null for the default (migration 0076). Read through
-     *  `sessionUi` / `shellVariant` in @compass/contracts. */
-    uiVariant: varchar('ui_variant', { length: 16 }),
     sortIndex: integer('sort_index').notNull().default(0),
     isActive: boolean('is_active').notNull().default(true),
     /** D3 (2026-05-06): default role for members invited into this

@@ -22,7 +22,6 @@ import {
   type TargetMember,
 } from '../../../../lib/authority';
 import { TransferStoreSheet } from './TransferStoreSheet';
-import { MemberUiVariantField } from '../../UiVariantControls';
 import { StoreCheckList } from '../StoreCheckList';
 
 /**
@@ -236,9 +235,6 @@ export function ManageMemberSheet({
               {i18n.t('people.storeScopeHint')}
             </p>
           </FieldGroup>
-          {/* P2-02: the person's own interface, for an administrator of
-              the organisation to set. */}
-          {isGlobalAdmin ? <MemberUiVariantField memberId={target.memberId} /> : null}
         </div>
       ) : null}
       {target && transferFrom ? (

@@ -15,20 +15,7 @@ import { prefersReducedMotion } from './reducedMotion';
 
 type StartViewTransition = (arg: (() => void) | { update: () => void; types?: string[] }) => {
   finished: Promise<void>;
-  skipTransition?: () => void;
 };
-
-/**
- * Owner, 2026-12-06: on one iPhone the page stopped taking taps and
- * scrolls until the Mini App was closed. While a view transition runs the
- * page is drawn from its snapshot and does not take input, so one that
- * never ends looks exactly like that. None should last longer than this:
- * past it the transition is skipped (the new page shows at once) and
- * `data-vt-skipped` set on <html>. `data-vt-at` says since when one runs.
- * lib/stallWatch.ts reports both (this file stays small: it is in the
- * startup chunk).
- */
-export const VIEW_TRANSITION_LIMIT_MS = 3_000;
 
 function supportsTypes(): boolean {
   const VT = (globalThis as { ViewTransition?: { prototype: object } }).ViewTransition;
@@ -46,7 +33,7 @@ export function withViewTransition(update: () => void, scope: string, types: str
   const root = document.documentElement;
   root.dataset.vt = scope;
   running = true;
-  let transition: ReturnType<StartViewTransition>;
+  let transition: { finished: Promise<void> };
   try {
     transition = supportsTypes()
       ? start.call(document, { update, types })
@@ -57,19 +44,8 @@ export function withViewTransition(update: () => void, scope: string, types: str
     update();
     return;
   }
-  root.dataset.vtAt = String(Date.now());
-  const watchdog = setTimeout(() => {
-    root.dataset.vtSkipped = scope;
-    try {
-      transition.skipTransition?.();
-    } catch {
-      /* already over */
-    }
-  }, VIEW_TRANSITION_LIMIT_MS);
   void transition.finished.finally(() => {
-    clearTimeout(watchdog);
     if (root.dataset.vt === scope) delete root.dataset.vt;
-    delete root.dataset.vtAt;
     running = false;
   });
 }

@@ -15,25 +15,16 @@ import {
   classifyEntry,
   classifyReplayError,
   countsTowardGiveUp,
-  heldProbeDue,
-  heldSeqs,
   isOwnEntry,
   isRetryDue,
   samePendingWrites,
-  saysLater,
   shouldGiveUp,
   staysQueued,
   trpcErrorCode,
-  waitsBehind,
-  writeTarget,
-  HELD_PROBE_MS,
   MAX_OVERRIDE_RETRIES,
   MAX_REPLAY_RETRIES,
 } from '../policy';
 import { hasReplayHandler, registerReplayHandlers } from '../engine';
-
-/** A failure the server answered with this tRPC code. */
-const answered = (code: string) => Object.assign(new Error('x'), { data: { code } });
 
 const DAY = 24 * 60 * 60 * 1000;
 const TTL = 7 * DAY;
@@ -171,185 +162,15 @@ describe('countsTowardGiveUp', () => {
     expect(countsTowardGiveUp('SERVICE_UNAVAILABLE')).toBe(false);
   });
 
-  it('counts a failure that is about the write', () => {
+  it('counts failures the server actually returned', () => {
     expect(countsTowardGiveUp('INTERNAL_SERVER_ERROR')).toBe(true);
-    expect(countsTowardGiveUp('PAYLOAD_TOO_LARGE')).toBe(true);
-  });
-
-  // P2-08 (2026-12): ten minutes of rate limiting deleted purchases
-  // recorded offline.
-  it('does not count a server that says "later"', () => {
-    for (const code of ['TOO_MANY_REQUESTS', 'TIMEOUT', 'BAD_GATEWAY', 'GATEWAY_TIMEOUT']) {
-      expect(countsTowardGiveUp(code)).toBe(false);
-      expect(saysLater(answered(code))).toBe(true);
-      // A live send answered so keeps its entry for the replay.
-      expect(staysQueued(answered(code))).toBe(true);
-    }
-  });
-
-  it('"later" is an answer: no answer and a lapsed session are not', () => {
-    expect(saysLater(new TypeError('Failed to fetch'))).toBe(false);
-    expect(saysLater(answered('UNAUTHORIZED'))).toBe(false);
-    expect(saysLater(answered('INTERNAL_SERVER_ERROR'))).toBe(false);
-    expect(saysLater(answered('CONFLICT'))).toBe(false);
-  });
-});
-
-describe('held writes (P2-08)', () => {
-  const MIN = 60_000;
-
-  it('one that kept failing is tried again every half hour', () => {
-    const held = { heldWhy: 'failing' as const, lastAttemptAt: 1_000_000 };
-    expect(heldProbeDue(held, 1_000_000 + 29 * MIN)).toBe(false);
-    expect(heldProbeDue(held, 1_000_000 + HELD_PROBE_MS)).toBe(true);
-  });
-
-  it('one held after a refusal waits for the person', () => {
-    const held = { heldWhy: 'after-refusal' as const, lastAttemptAt: 1_000_000 };
-    expect(heldProbeDue(held, 1_000_000 + 24 * 60 * MIN)).toBe(false);
-  });
-
-  it('a retry the person asked for is due at once', () => {
-    expect(heldProbeDue({ heldWhy: 'after-refusal' }, 0)).toBe(true);
-    expect(heldProbeDue({ heldWhy: 'failing' }, 0)).toBe(true);
-  });
-});
-
-describe('writeTarget (P2-08)', () => {
-  const of = (procedure: string, input: unknown, clientSeq = 1) =>
-    writeTarget({ clientSeq, procedure, input });
-
-  it('a purchase is aimed at its item in its run', () => {
-    expect(of('run.purchaseItem', { runId: 'r1', skuId: 's1', actualQty: '2' })).toEqual({
-      scope: 'run:r1',
-      item: 's1',
-    });
-    expect(of('run.confirmStoreItem', { runId: 'r1', storeId: 'st', skuId: 's1' })).toEqual({
-      scope: 'run:r1',
-      item: 's1',
-    });
-  });
-
-  it('a delivery or a confirmation is about the whole run', () => {
-    expect(of('run.deliverToStore', { runId: 'r1', storeId: 'st' })).toEqual({
-      scope: 'run:r1',
-      item: null,
-    });
-    expect(of('run.markStoreItemsOk', { runId: 'r1', storeId: 'st', skuIds: ['a'] })).toEqual({
-      scope: 'run:r1',
-      item: null,
-    });
-  });
-
-  it('an expense is on its own', () => {
-    const a = of('run.addExpense', { runId: 'r1', amount: '1' }, 7);
-    const b = of('run.addExpense', { runId: 'r1', amount: '1' }, 8);
-    expect(a).toEqual({ scope: 'run:r1', item: '#7' });
-    expect(waitsBehind(b, [a!])).toBe(false);
-  });
-
-  it('an order change is aimed at its product in its store', () => {
-    expect(of('order.adjustItem', { storeId: 'st', skuId: 's1', qty: '2' })).toEqual({
-      scope: 'order:st',
-      item: 's1',
-    });
-    expect(of('order.setSessionExtras', { storeId: 'st', extras: [] })).toEqual({
-      scope: 'order:st',
-      item: 'extras',
-    });
-    expect(of('order.markExtraStatus', { sessionId: 'se', extraIndex: 2 })).toEqual({
-      scope: 'order:se',
-      item: 'extra:2',
-    });
-  });
-
-  it('an input that names neither a run nor an order has no target', () => {
-    expect(of('something.else', { note: 'x' })).toBeNull();
-    expect(of('something.else', null)).toBeNull();
-    expect(of('something.else', 'text')).toBeNull();
-  });
-});
-
-describe('waitsBehind (P2-08)', () => {
-  const rice = { scope: 'run:r1', item: 'rice' };
-  const wholeRun = { scope: 'run:r1', item: null };
-
-  it('a write to the same item of the same run waits', () => {
-    expect(waitsBehind({ scope: 'run:r1', item: 'rice' }, [rice])).toBe(true);
-  });
-
-  it('another item, or the same item of another run, does not', () => {
-    expect(waitsBehind({ scope: 'run:r1', item: 'onion' }, [rice])).toBe(false);
-    expect(waitsBehind({ scope: 'run:r2', item: 'rice' }, [rice])).toBe(false);
-  });
-
-  it('a write about the whole run waits behind any held write of the run', () => {
-    expect(waitsBehind(wholeRun, [rice])).toBe(true);
-  });
-
-  it('and every write of the run waits behind a held write about the whole run', () => {
-    expect(waitsBehind({ scope: 'run:r1', item: 'onion' }, [wholeRun])).toBe(true);
-    expect(waitsBehind({ scope: 'run:r2', item: 'onion' }, [wholeRun])).toBe(false);
-  });
-
-  it('a write without a target waits for nothing', () => {
-    expect(waitsBehind(null, [rice, wholeRun])).toBe(false);
-  });
-});
-
-describe('heldSeqs (P2-08)', () => {
-  const purchase = (clientSeq: number, skuId: string, heldAt?: number) => ({
-    clientSeq,
-    procedure: 'run.purchaseItem',
-    input: { runId: 'r1', skuId },
-    ...(heldAt !== undefined ? { heldAt } : {}),
-  });
-
-  it('nothing held: nothing', () => {
-    expect([...heldSeqs([purchase(1, 'rice'), purchase(2, 'onion')])]).toEqual([]);
-  });
-
-  it('the held write and the later writes to the same item', () => {
-    const seqs = heldSeqs([
-      purchase(1, 'rice', 5),
-      purchase(2, 'onion'),
-      purchase(3, 'rice'),
-      purchase(4, 'onion'),
-    ]);
-    expect([...seqs]).toEqual([1, 3]);
-  });
-
-  it('a waiting delivery keeps everything after it in the run waiting, in order', () => {
-    const seqs = heldSeqs([
-      purchase(1, 'rice', 5),
-      { clientSeq: 2, procedure: 'run.deliverToStore', input: { runId: 'r1', storeId: 'st' } },
-      purchase(3, 'onion'),
-      { clientSeq: 4, procedure: 'order.adjustItem', input: { storeId: 'st', skuId: 'onion' } },
-    ]);
-    expect([...seqs]).toEqual([1, 2, 3]);
-  });
-});
-
-describe('samePendingWrites (P2-08)', () => {
-  const write = (clientSeq: number, held?: boolean) => ({
-    clientSeq,
-    procedure: 'run.purchaseItem',
-    input: {},
-    enqueuedAt: 0,
-    ...(held ? { held } : {}),
-  });
-
-  it('the same writes in the same state', () => {
-    expect(samePendingWrites([write(1), write(2)], [write(1), write(2)])).toBe(true);
-  });
-
-  it('a write that became held is a change', () => {
-    expect(samePendingWrites([write(1)], [write(1, true)])).toBe(false);
-    expect(samePendingWrites([write(1, true)], [write(1, true)])).toBe(true);
+    expect(countsTowardGiveUp('TOO_MANY_REQUESTS')).toBe(true);
   });
 });
 
 describe('staysQueued (COREWEB2-02)', () => {
+  const answered = (code: string) => Object.assign(new Error('x'), { data: { code } });
+
   it('keeps a write that got no answer, or an answer about the session', () => {
     expect(staysQueued(new TypeError('Failed to fetch'))).toBe(true);
     expect(staysQueued(answered('UNAUTHORIZED'))).toBe(true);

@@ -8,12 +8,7 @@ import { haptic } from '../../lib/telegram';
 import { useI18n, useProductNameParts, useUnitLabel } from '../../hooks/useI18n';
 import { rowName } from '../../lib/productName';
 import { formatQty } from '../../lib/format';
-import {
-  DECISION_LABEL,
-  DECISIONS,
-  type ConfirmDecisionStatus,
-  type OrderedDiff,
-} from './confirmLogic';
+import { DECISION_LABEL, DECISIONS, type ConfirmDecisionStatus } from './confirmLogic';
 
 export interface ConfirmLine {
   runId: string;
@@ -23,9 +18,6 @@ export interface ConfirmLine {
   confirmStatus?: string | null;
   confirmNote?: string | null;
   confirmReceivedQty?: string | null;
-  /** What this store ordered, and how the delivery compares (confirmLogic.withOrdered). */
-  orderedQty?: string | null;
-  diff?: OrderedDiff;
 }
 
 export function ConfirmItemRow({
@@ -54,9 +46,6 @@ export function ConfirmItemRow({
   // the step exists to obtain from them. null now means null: no chip is
   // selected until they choose one.
   const status = (line.confirmStatus ?? null) as ConfirmDecisionStatus | null;
-  // Delivered in another quantity than ordered, or not ordered at all: the
-  // figure takes the warning ink, and the row says what was ordered.
-  const differs = line.diff === 'more' || line.diff === 'less' || line.diff === 'unordered';
   return (
     <li className="flex flex-col gap-2 border-b border-[var(--c-divider)] px-4 py-2 last:border-b-0">
       <div className="flex items-start justify-between gap-3">
@@ -66,30 +55,8 @@ export function ConfirmItemRow({
           {...rowName(productNameParts, sku, i18n.t('common.unknownProduct'))}
           size="default"
         />
-        {/* The delivered quantity, and under it what the store ordered. It
-            was the delivered one alone, in small grey: enough to see that
-            the goods were there, not that they were what was ordered. */}
-        <span
-          data-testid={differs ? 'confirm-line-differs' : undefined}
-          className="flex shrink-0 flex-col items-end text-right tabular-nums"
-        >
-          <span
-            className={
-              'text-old-body font-semibold ' +
-              (differs ? 'text-[var(--c-warning-fg)]' : 'text-[var(--c-fg)]')
-            }
-          >
-            {formatQty(line.qty)} {unit}
-          </span>
-          {line.diff === 'unordered' ? (
-            <span className="text-old-label font-medium text-[var(--c-warning-fg)]">
-              {i18n.t('confirm.line.notOrdered')}
-            </span>
-          ) : line.orderedQty != null ? (
-            <span className="text-old-label text-[var(--c-fg-muted)]">
-              {i18n.t('confirm.line.ordered', { qty: formatQty(line.orderedQty) })}
-            </span>
-          ) : null}
+        <span className="shrink-0 text-old-label tabular-nums text-[var(--c-fg-muted)]">
+          {formatQty(line.qty)} {unit}
         </span>
       </div>
       {/* variant="radio" (2026-07-30): now that an undecided line selects

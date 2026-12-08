@@ -50,18 +50,3 @@ export function canSwitchStore(
   if (!session) return false;
   return session.permissions.includes('org.admin') || session.stores.length >= 2;
 }
-
-/**
- * The store name a page shows as its first line (PageStoreLine): the store
- * the page works in, the "all stores" label for an org admin who has not
- * picked one, or null for someone with no store at all.
- */
-export function storeLineName(
-  context: { kind: 'specific'; storeId: string } | { kind: 'all' } | { kind: 'none' },
-  stores: readonly { id: string; name: string }[],
-  allStoresLabel: string,
-): string | null {
-  if (context.kind === 'none') return null;
-  if (context.kind === 'all') return allStoresLabel;
-  return stores.find((store) => store.id === context.storeId)?.name ?? null;
-}

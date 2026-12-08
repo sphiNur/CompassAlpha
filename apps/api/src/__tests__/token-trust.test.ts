@@ -21,12 +21,7 @@ import { appRouter } from '../trpc/router';
 import { AUTH_LIMIT } from '../trpc/routers/auth/limits';
 import { createContext, type RequestContext } from '../trpc/context';
 import { verifyRefresh } from '../infra/jwt';
-import {
-  recordedClientIp,
-  trustedClientIp,
-  CLIENT_IP_HEADER,
-  PROXY_KEY_HEADER,
-} from '../services/clientIp';
+import { trustedClientIp, CLIENT_IP_HEADER, PROXY_KEY_HEADER } from '../services/clientIp';
 import {
   _resetRateBuckets,
   checkClientRate,
@@ -76,26 +71,6 @@ describe('trustedClientIp (AUTH-6)', () => {
     });
     expect(trustedClientIp(forged, KEY)).toBeNull();
     expect(trustedClientIp(read({ 'cf-connecting-ip': '9.9.9.9' }), KEY)).toBeNull();
-  });
-
-  test('records keep the vouched address, else the raw headers as before', () => {
-    const vouched = read({
-      [PROXY_KEY_HEADER]: KEY,
-      [CLIENT_IP_HEADER]: '2001:DB8::1',
-      'cf-connecting-ip': '9.9.9.9',
-    });
-    expect(recordedClientIp(vouched, KEY)).toBe('2001:db8::1');
-    const forged = read({
-      [PROXY_KEY_HEADER]: 'wrong',
-      [CLIENT_IP_HEADER]: '5.5.5.5',
-      'cf-connecting-ip': '9.9.9.9',
-    });
-    expect(recordedClientIp(forged, KEY)).toBe('9.9.9.9');
-    expect(recordedClientIp(read({ 'x-forwarded-for': '1.2.3.4, 5.6.7.8' }), undefined)).toBe(
-      '1.2.3.4, 5.6.7.8',
-    );
-    expect(recordedClientIp(read({ 'x-forwarded-for': 'x'.repeat(100) }), undefined)).toHaveLength(64);
-    expect(recordedClientIp(read({}), KEY)).toBeNull();
   });
 
   test('callers without an address share one bucket with a larger budget', () => {

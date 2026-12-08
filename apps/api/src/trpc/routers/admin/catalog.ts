@@ -21,7 +21,6 @@ import {
 import { authedProcedure, withUniqueKey } from '../../trpc';
 import { hasGlobalOrgAdmin } from '../../../services/orgAdmin';
 import { auditChanges } from '../../../services/auditChanges';
-import { skuIdsInUse } from '../../../services/skuUsage';
 import {
   applyCatalogCopy,
   readCatalogSnapshot,
@@ -197,7 +196,7 @@ export const catalogProcedures = {
         const includeArchived = input?.includeArchived ?? false;
         // ADM2-17: as categoryList, by the code (as catalog.skus) and then
         // the id, since most products have no code.
-        const rows = await tx
+        return tx
           .select({
             id: s.skus.id,
             categoryId: s.skus.categoryId,
@@ -217,11 +216,6 @@ export const catalogProcedures = {
               : and(eq(s.skus.orgId, orgId), eq(s.skus.isArchived, false)),
           )
           .orderBy(asc(s.skus.sortIndex), asc(s.skus.code), asc(s.skus.id));
-        // 2026-12: whether quantities are already recorded in the product's
-        // unit (services/skuUsage.ts). The editor shows the unit as fixed
-        // for those; skuUpdate refuses the change.
-        const inUse = await skuIdsInUse(tx);
-        return rows.map((row) => ({ ...row, inUse: inUse.has(row.id) }));
       });
     }),
 
@@ -230,14 +224,6 @@ export const catalogProcedures = {
     requireOrgAdmin(ctx.session!.permissions);
     return ctx.withOrg(async (tx) => {
       const orgId = ctx.session!.orgId;
-      // 2026-12: a new product has a category. Without one it is listed
-      // under no heading on the order page and in none of the reports by
-      // category, and nobody notices until it is looked for. Products
-      // made before this keep working without one (the list can show
-      // them: "No category"), and skuUpdate does not take a category away.
-      if (!input.categoryId) {
-        throw new TRPCError({ code: 'BAD_REQUEST', message: 'admin.errors.categoryRequired' });
-      }
       // SECURITY (2026-05-04): verify categoryId belongs to actor's org
       // — otherwise a UUID from another org could attach this SKU to
       // their category (cross-tenant data leak).
@@ -291,20 +277,6 @@ export const catalogProcedures = {
           input.categoryId,
           'admin.errors.categoryNotFound',
         );
-      }
-      // 2026-12: a product that has a category keeps one (it may move to
-      // another). One that never had any may still be saved without.
-      if (input.categoryId === null && existing.categoryId !== null) {
-        throw new TRPCError({ code: 'BAD_REQUEST', message: 'admin.errors.categoryRequired' });
-      }
-      // 2026-12: the unit of a product in use stands. Its orders,
-      // purchases, recipes and stock are quantities in that unit and do
-      // not carry it themselves (services/skuUsage.ts).
-      if (input.unit !== undefined && input.unit !== existing.unit) {
-        const inUse = await skuIdsInUse(tx, [input.skuId]);
-        if (inUse.has(input.skuId)) {
-          throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'admin.errors.unitInUse' });
-        }
       }
       const patch: Partial<typeof s.skus.$inferInsert> = { updatedAt: new Date() };
       if (input.categoryId !== undefined) patch.categoryId = input.categoryId;

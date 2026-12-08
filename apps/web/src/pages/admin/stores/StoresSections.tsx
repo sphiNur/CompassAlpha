@@ -43,7 +43,6 @@ import type { StoreFocus, StoreSub } from '../../../stores/navStore';
 import { PeopleSection } from '../people';
 import { StoreInventoryTab } from './inventory/StoreInventoryTab';
 import { StoreTimeZoneSelect } from './StoreTimeZoneSelect';
-import { StoreUiVariantSwitch } from '../UiVariantControls';
 import { StoreSalesPanel } from '../../../components/sales/StoreSalesPanel';
 import { SheetForm } from '../../../components/SheetForm';
 
@@ -229,7 +228,6 @@ export function StoresHomeSection({
                       member-card rhythm. */}
                   <button
                     type="button"
-                    data-testid={`admin-store-${st.id}`}
                     onClick={() =>
                       onPickStore({
                         kind: 'store',
@@ -388,29 +386,10 @@ export function StoreDetailScreen({
           <Segmented<StoreSub>
             value={effectiveSub}
             options={[
-              // Named for the smokes, which do not read the words.
-              {
-                value: 'team',
-                label: <span data-testid="store-tab-team">{i18n.t('admin.store.tabTeam')}</span>,
-              },
-              {
-                value: 'inventory',
-                label: (
-                  <span data-testid="store-tab-inventory">
-                    {i18n.t('admin.store.tabInventory')}
-                  </span>
-                ),
-              },
-              {
-                value: 'sales',
-                label: <span data-testid="store-tab-sales">{i18n.t('admin.store.tabSales')}</span>,
-              },
-              {
-                value: 'settings',
-                label: (
-                  <span data-testid="store-tab-settings">{i18n.t('admin.store.tabSettings')}</span>
-                ),
-              },
+              { value: 'team', label: i18n.t('admin.store.tabTeam') },
+              { value: 'inventory', label: i18n.t('admin.store.tabInventory') },
+              { value: 'sales', label: i18n.t('admin.store.tabSales') },
+              { value: 'settings', label: i18n.t('admin.store.tabSettings') },
             ]}
             onChange={onSubChange}
             ariaLabel={i18n.t('admin.store.sectionAria')}
@@ -658,11 +637,6 @@ function StoreSettingsTab({ storeId, onLeave }: { storeId: string; onLeave: () =
           checked={draft.isActive}
           onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })}
         />
-      ) : null}
-      {/* P2-02: which interface this store's people are shown. Saved at
-          once, apart from the form above. */}
-      {isOrgAdmin ? (
-        <StoreUiVariantSwitch storeId={storeId} storeName={store.name} value={store.uiVariant} />
       ) : null}
 
       <div className="flex flex-wrap gap-2 border-t border-[var(--c-divider)] pt-4">

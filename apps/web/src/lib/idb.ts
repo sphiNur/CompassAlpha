@@ -125,28 +125,8 @@ export interface OutboxEntry<P = unknown> {
    * this field existed.
    */
   ownerOrgId?: string;
-  /** When the last failed replay that counted toward the retry cap ran,
-   *  or the last one the server answered "later" to (`waits`). */
+  /** When the last failed replay that counted toward the retry cap ran. */
   lastAttemptAt?: number;
-  /**
-   * How many times in a row the server said "later" to this write (rate
-   * limit, time-out, a gateway that could not reach it). Only spaces the
-   * tries out; never a reason to hold or drop the write (P2-08, 2026-12).
-   */
-  waits?: number;
-  /**
-   * Set when replay stopped trying this write on its own (P2-08): it is
-   * kept, out of the line, and shown as not sent until the person retries
-   * or discards it. Before, such a write was deleted.
-   */
-  heldAt?: number;
-  /**
-   * Why it is held: `failing`, it failed every try (the server broke on
-   * it, or something in front of the server refused it); `after-refusal`,
-   * an earlier write to the same thing was refused, so the person decides
-   * what becomes of this one.
-   */
-  heldWhy?: 'failing' | 'after-refusal';
 }
 
 export const outbox = {

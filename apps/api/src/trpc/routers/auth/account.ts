@@ -15,7 +15,6 @@ import { env } from '../../../env';
 import { clearRefreshCookie } from '../../../http/refreshCookie';
 import { revokeAllForUser } from '../../../services/refreshTokens';
 import { buildSessionPayload } from '../../../services/sessionPayload';
-import { setMemberUiVariant } from '../../../services/uiVariant';
 
 export const accountProcedures = {
   /** Get current session — used by AuthGate. */
@@ -108,18 +107,6 @@ export const accountProcedures = {
         })
         .where(eq(s.users.id, ctx.session.userId)),
     );
-    return buildSessionPayload(ctx.db, ctx.session.userId, ctx.session.memberId, ctx.session.orgId);
-  }),
-
-  /**
-   * P2-02 (2026-12): "back to the old version". A person shown the new
-   * interface may always leave it on their own: it sets their own
-   * setting to classic, which wins over their store's, and is recorded
-   * so the administrator sees who went back. Choosing the new interface
-   * is not theirs: only an administrator sets that (admin.setUiVariant).
-   */
-  leaveNextUi: authedProcedure.mutation(async ({ ctx }) => {
-    await ctx.withOrg((tx) => setMemberUiVariant(tx, ctx, ctx.session.memberId, 'classic', 'self'));
     return buildSessionPayload(ctx.db, ctx.session.userId, ctx.session.memberId, ctx.session.orgId);
   }),
 

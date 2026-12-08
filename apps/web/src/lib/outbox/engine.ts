@@ -11,9 +11,6 @@
  * once it is old enough to be from a retired bundle (policy.ts,
  * STALE_TTL_MS).
  *
- * P2-08 (2026-12): a write that keeps failing is held, not deleted, and a
- * server that says "later" is waited for (replayLoop.ts).
- *
  * Idempotency (H2): a write queued with the key its first attempt sent
  * (hooks/useOfflineWrite.ts) is replayed with that key
  * (replayHandlers.ts), so a request the server already committed before
@@ -33,10 +30,19 @@
 import { getLogger } from '@compass/telemetry';
 import { nextSeq, outbox, type OutboxEntry } from '../idb';
 import { useAuthStore } from '../../stores/authStore';
-import { heldSeqs, isOwnEntry, staysQueued, type OutboxOwner, type PendingWrite } from './policy';
+import {
+  classifyEntry,
+  classifyReplayError,
+  isOwnEntry,
+  isRetryDue,
+  replayCountsTowardGiveUp,
+  shouldGiveUp,
+  staysQueued,
+  trpcErrorCode,
+  type OutboxOwner,
+  type PendingWrite,
+} from './policy';
 import type { ReplayedInput, ReplayedProcedure } from './replayHandlers';
-import { replayQueue } from './replayLoop';
-import { usage } from '../usage';
 
 /** Sends one queued entry; rejects with the server's or the network's error. */
 export type ReplayFn = (entry: OutboxEntry) => Promise<void>;
@@ -85,25 +91,18 @@ export function hasReplayHandler(procedure: string): boolean {
   return procedure in globalReplay;
 }
 
-/** A queued write that was removed without being applied, or is held. */
+/** A queued write that was removed without being applied. */
 export interface OfflineDropInfo {
   procedure: string;
-  /**
-   * Why the entry was removed without being applied: the server refused
-   * it (`rejected`), no version of the app here can send it (`stale`), or
-   * the person discarded it (`discarded`). `held` is not a removal (P2-08,
-   * 2026-12): the write kept failing and is kept, out of the line, until
-   * it goes through or the person discards it. Before, it was deleted
-   * (`gaveup`).
-   */
-  reason: 'rejected' | 'stale' | 'held' | 'discarded';
+  /** Why the entry was permanently removed without being applied. */
+  reason: 'rejected' | 'gaveup' | 'stale';
   /** For 'rejected': the server's error message (usually an i18n key such
    *  as order.errors.staleOfflineEdit) so the host can say WHY. */
   message?: string;
   /**
    * The write itself (plan 2.4): the notice says what it was (item,
-   * quantity, price). For a removed write its only other copy is the
-   * client log.
+   * quantity, price), and one given up on can be queued again
+   * (requeueDropped). Its only other copy is the client log.
    */
   entry?: OutboxEntry;
 }
@@ -115,15 +114,14 @@ export function setOfflineDropHandler(fn: ((info: OfflineDropInfo) => void) | nu
 }
 
 /**
- * Tell the app, and the client log, that a queued write was dropped or is
- * held. The log keeps what it was, so a loss can still be found after the
- * notice is dismissed or the page reloads (ops.client_logs, kind
- * outbox.dropped; outbox.held for a write that is kept).
+ * Tell the app, and the client log, that a queued write was dropped. The
+ * log keeps what it was, so the loss can still be found after the notice
+ * is dismissed or the page reloads (ops.client_logs, kind outbox.dropped).
  */
 function reportDrop(info: OfflineDropInfo): void {
   const entry = info.entry;
   try {
-    getLogger().log('warn', info.reason === 'held' ? 'outbox.held' : 'outbox.dropped', {
+    getLogger().log('warn', 'outbox.dropped', {
       action: info.procedure,
       ...(info.message ? { errorMsg: info.message } : {}),
       data: {
@@ -162,58 +160,17 @@ export function loggableInput(input: unknown, depth = 0): unknown {
 }
 
 /**
- * Try the held writes again now, oldest first (the notice's Retry). One
- * that goes through leaves the outbox; one the server refuses is removed
- * with its reason; one that fails again stays held. Each is tried once:
- * a held write is out of the line and holds nothing else up.
+ * Queue a write that was given up on again, at its old place in the
+ * line and with its idempotency key, then try it (plan 2.4: the notice's
+ * Retry). A write the server refused is not offered this: it would be
+ * refused again.
  */
-export async function retryHeld(): Promise<void> {
-  // A flush that is running may be about to save one of these entries
-  // with the try it has just made: let it finish first.
-  await flushInFlight?.catch(() => undefined);
-  try {
-    const owner = currentOwner();
-    for (const entry of await outbox.list()) {
-      if (entry.heldAt === undefined || !isOwnEntry(entry, owner)) continue;
-      // No `lastAttemptAt`: due now (policy.ts, heldProbeDue).
-      const { lastAttemptAt: _lastAttemptAt, ...rest } = entry;
-      void _lastAttemptAt;
-      await outbox.add(rest);
-    }
-  } catch {
-    // IndexedDB unavailable: nothing to retry.
-  }
-  notifyOutboxChanged();
-  await flushOutbox();
-}
-
-/**
- * Remove the writes that are not being sent on their own: the held ones
- * and those waiting behind them (the notice's Discard, after the person
- * confirmed). Each is written to the client log first, as any dropped
- * write. Returns how many were removed.
- */
-export async function discardHeld(): Promise<number> {
-  await flushInFlight?.catch(() => undefined);
-  let removed = 0;
-  try {
-    const owner = currentOwner();
-    const own = (await outbox.list())
-      .filter((entry) => !isLiveEntry(entry.clientSeq) && isOwnEntry(entry, owner))
-      .sort((a, b) => a.clientSeq - b.clientSeq);
-    const held = heldSeqs(own);
-    for (const entry of own) {
-      if (!held.has(entry.clientSeq)) continue;
-      await outbox.remove(entry.clientSeq);
-      removed += 1;
-      reportDrop({ procedure: entry.procedure, reason: 'discarded', entry });
-    }
-  } catch {
-    // IndexedDB unavailable: nothing was removed.
-  }
+export async function requeueDropped(entry: OutboxEntry): Promise<void> {
+  const { lastAttemptAt: _lastAttemptAt, ...rest } = entry;
+  void _lastAttemptAt;
+  await outbox.add({ ...rest, retries: 0 });
   notifyOutboxChanged();
   void flushOutbox();
-  return removed;
 }
 
 /** Every mounted useOfflineQueue re-reads the outbox when it changes. */
@@ -367,23 +324,74 @@ export function flushOutbox(): Promise<void> {
   flushInFlight = (async () => {
     try {
       const all = (await outbox.list()).sort((a, b) => a.clientSeq - b.clientSeq);
-      // The rules are in replayLoop.ts: which write is sent, which waits,
-      // which is held and which is removed.
-      await replayQueue(all, {
-        owner,
-        now: () => Date.now(),
-        save: (entry) => outbox.add(entry),
-        remove: (clientSeq) => outbox.remove(clientSeq),
-        handlerFor: (procedure) => globalReplay[procedure],
-        isLive: (clientSeq) => isLiveEntry(clientSeq),
-        report: (info) =>
-          reportDrop({
-            procedure: info.entry.procedure,
-            reason: info.reason,
-            ...(info.reason === 'rejected' && info.message ? { message: info.message } : {}),
-            entry: info.entry,
-          }),
-      });
+      for (const entry of all) {
+        const ageMs = Date.now() - entry.enqueuedAt;
+        if (!isOwnEntry(entry, owner)) {
+          // Queued by someone else on this device, or by this person in
+          // another organisation (COREWEB2-03). Never send it under this
+          // session, where its ids do not exist and the refusal would
+          // delete it; keep it for its own session unless it has gone
+          // stale.
+          if (classifyEntry(false, ageMs) === 'expire') {
+            await outbox.remove(entry.clientSeq);
+          }
+          continue;
+        }
+        // Its page is sending it right now (write-ahead): stop, so it is
+        // neither sent twice nor overtaken by a later write.
+        if (isLiveEntry(entry.clientSeq)) break;
+        const fn = globalReplay[entry.procedure];
+        if (!fn) {
+          // No handler for this procedure. Do NOT delete on sight — that
+          // was the C1 data-loss bug. Since CMP-FE-3 every procedure has an
+          // app-level handler, so this is an entry from another bundle;
+          // leave it for a later flush. Only discard entries old enough to
+          // be from a retired bundle, so a truly orphaned entry can't loop
+          // forever.
+          if (classifyEntry(false, ageMs) === 'expire') {
+            await outbox.remove(entry.clientSeq);
+            reportDrop({ procedure: entry.procedure, reason: 'stale', entry });
+          }
+          continue;
+        }
+        // Still backing off from its last failure: stop here rather than
+        // skip ahead, so later writes can't overtake it.
+        if (!isRetryDue(entry.retries, entry.lastAttemptAt, Date.now())) break;
+        try {
+          await fn(entry);
+          await outbox.remove(entry.clientSeq);
+        } catch (err) {
+          const code = trpcErrorCode(err);
+          if (classifyReplayError(code, entry.procedure, entry.retries) === 'drop') {
+            // Server-side rejection — keeping it in the queue won't help.
+            await outbox.remove(entry.clientSeq);
+            const message = (err as { message?: unknown } | undefined)?.message;
+            reportDrop({
+              procedure: entry.procedure,
+              reason: 'rejected',
+              ...(typeof message === 'string' ? { message } : {}),
+              entry,
+            });
+            continue;
+          }
+          // No answer, a lapsed session or a server that is down: the entry
+          // is not at fault. Leave it untouched and stop, preserving order
+          // for next time. An error page from a proxy does count: it
+          // refuses the entry every time (replayCountsTowardGiveUp).
+          if (!replayCountsTowardGiveUp(err)) break;
+          const nextRetries = entry.retries + 1;
+          if (shouldGiveUp(nextRetries)) {
+            // Transient failures exhausted — abandon this entry so it can't
+            // block the queue forever, but surface the loss (H3).
+            await outbox.remove(entry.clientSeq);
+            reportDrop({ procedure: entry.procedure, reason: 'gaveup', entry });
+            continue;
+          }
+          await outbox.add({ ...entry, retries: nextRetries, lastAttemptAt: Date.now() });
+          // Stop the loop on first transient — preserves order on next attempt.
+          break;
+        }
+      }
     } catch {
       // COREWEB2-04: the outbox itself could not be read or written
       // (IndexedDB unavailable). Nothing to replay now; the next flush
@@ -430,18 +438,15 @@ export async function waitingWriteCount(): Promise<number> {
 export async function readPendingWrites(): Promise<PendingWrite[]> {
   const all = await outbox.list();
   const owner = currentOwner();
-  const own = all
+  return all
     .filter((entry) => !isLiveEntry(entry.clientSeq) && isOwnEntry(entry, owner))
-    .sort((a, b) => a.clientSeq - b.clientSeq);
-  // P2-08: which of them are held, or wait behind a held write.
-  const held = heldSeqs(own);
-  return own.map(({ clientSeq, procedure, input, enqueuedAt }) => ({
-    clientSeq,
-    procedure,
-    input,
-    enqueuedAt,
-    ...(held.has(clientSeq) ? { held: true } : {}),
-  }));
+    .sort((a, b) => a.clientSeq - b.clientSeq)
+    .map(({ clientSeq, procedure, input, enqueuedAt }) => ({
+      clientSeq,
+      procedure,
+      input,
+      enqueuedAt,
+    }));
 }
 
 /**
@@ -466,9 +471,6 @@ export async function enqueueWrite<P extends ReplayedProcedure>(
     idempotencyKey,
     ...ownerStamp(),
   });
-  // Never throws (lib/usage.ts): the entry is stored, and what follows
-  // announces and sends it.
-  usage().write(procedure, 'queued', 0);
   notifyOutboxChanged();
   void flushOutbox();
   return clientSeq;

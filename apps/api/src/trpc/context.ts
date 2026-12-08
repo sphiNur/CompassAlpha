@@ -8,7 +8,7 @@ import { ulid } from 'ulid';
 import { flatEffectivePermissions } from '../services/storeScope';
 import { bindingIsLive, overrideIsLive } from '../services/liveGrants';
 import { readSessionTenant } from '../services/subscription';
-import { recordedClientIp, trustedClientIp } from '../services/clientIp';
+import { trustedClientIp } from '../services/clientIp';
 
 export interface SessionContext {
   userId: string;
@@ -40,9 +40,8 @@ export interface RequestContext {
   ip: string | null;
   /**
    * Client address the rate limiter may trust (AUTH-6); null when there
-   * is none and the caller shares one bucket. `ip` above is for records
-   * and logs (`recordedClientIp`): this address when there is one, else
-   * the raw headers.
+   * is none and the caller shares one bucket. `ip` above stays as it was
+   * for logging.
    */
   trustedIp?: string | null;
   /**
@@ -116,7 +115,7 @@ export async function sessionFromToken(
 export async function createContext(_opts: unknown, c: HonoContext): Promise<RequestContext> {
   const db = getDb(env.DATABASE_URL);
   const traceId = c.req.header('x-trace-id') ?? ulid();
-  const ip = recordedClientIp((name) => c.req.header(name), env.CLIENT_IP_PROXY_KEY);
+  const ip = c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for') ?? null;
   const trustedIp = trustedClientIp((name) => c.req.header(name), env.CLIENT_IP_PROXY_KEY);
   const peerIp = (c.env as { peerIp?: string | null } | undefined)?.peerIp ?? null;
   const userAgent = c.req.header('user-agent') ?? null;

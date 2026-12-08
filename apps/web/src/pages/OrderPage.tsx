@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Banner,
   Button,
@@ -11,7 +11,6 @@ import {
   Sheet,
   StickyPageBar,
   SkeletonList,
-  useToast,
 } from '@compass/ui';
 import { DockSearch } from '../components/dock/DockSearch';
 import { CategoryIcon } from '../components/CategoryIcon';
@@ -23,6 +22,7 @@ import { useOfflineQueue } from '../hooks/useOfflineQueue';
 import { isLikelyNetworkError } from '../lib/networkError';
 import { errorTextOf } from '../lib/errorText';
 import { PendingSyncNotice } from '../components/PendingSyncNotice';
+import { pendingChangeCount } from '../lib/pendingChanges';
 import { refetchFailedQueries } from '../hooks/useRefetchFailedOnReconnect';
 import {
   useDateFormat,
@@ -33,8 +33,6 @@ import {
 } from '../hooks/useI18n';
 import { useCurrency } from '../hooks/useCurrency';
 import { StoreContextEmpty } from '../components/NoStoreYet';
-import { PageStoreLine } from '../components/PageStoreLine';
-import { frozenOrderDate, storeDayOf, type StoreDay } from './order/orderDate';
 import { useStoreContext } from '../hooks/useStoreContext';
 import { sentBatchCount } from './order/batchCount';
 import { orderableSkus } from './order/catalogGroups';
@@ -85,12 +83,6 @@ export function OrderPage() {
   // refuse and prompt the user to pick (added 2026-05-05).
   const storeCtx = useStoreContext();
   const currentStoreId = storeCtx.kind === 'specific' ? storeCtx.storeId : null;
-  // P2-07: and on the store's own day, which may start later than midnight.
-  const dayOfStore = storeDayOf(session?.stores, currentStoreId, orgTimeZone);
-  const storeDay = useMemo<StoreDay>(
-    () => ({ timeZone: dayOfStore.timeZone, startsAt: dayOfStore.startsAt }),
-    [dayOfStore.timeZone, dayOfStore.startsAt],
-  );
   const [reviewOpen, setReviewOpen] = useState(false);
   // 2026-07-30: BatchStrip was written but never rendered, so the
   // "今日 N 批" count in the sticky bar was a dead number -- it told you
@@ -117,41 +109,24 @@ export function OrderPage() {
     openBatch,
     closeOtherBatch,
     showSent,
-    canEditSent,
-    editingSent,
-    editSentRef,
-    startEditSent,
-    stopEditSent,
-    editSentClosed,
-    dismissEditSentClosed,
-  } = useBatchView(currentStoreId, session?.member.memberId);
+  } = useBatchView(currentStoreId);
 
   const queryClient = useQueryClient();
-  const utils = trpc.useUtils();
-  const toast = useToast();
   // The offline outbox. Its replay (and the "did not sync" toast) lives at
   // app level now (CMP-FE-3, hooks/useOutboxReplay.ts).
   const offline = useOfflineQueue();
   const { handleQtyChange, flushAllPendingAdjusts, serializeOnStore } = useAdjustQueue({
     memberId: session?.member.memberId,
-    storeDay,
+    orgTimeZone,
     newBatchRef,
-    editSentRef,
     sendQueued: offline.sendQueued,
   });
   const saveExtras = useExtrasSave({
     storeId: currentStoreId,
-    storeDay,
+    orgTimeZone,
     sendQueued: offline.sendQueued,
     serializeOnStore,
   });
-  // The other-items list on screen while a sent order is changed in place
-  // is that order's: its saves name it (useExtrasSave).
-  const extrasSentId = editingSent ? (sessionQuery.data?.id ?? null) : null;
-  const saveExtrasHere = useCallback(
-    (extras: Parameters<typeof saveExtras>[0]) => saveExtras(extras, extrasSentId),
-    [saveExtras, extrasSentId],
-  );
 
   const allSkus = useMemo(() => skusQuery.data ?? [], [skusQuery.data]);
 
@@ -227,11 +202,7 @@ export function OrderPage() {
   // store), so they can be changed before Submit. Nothing is submitted.
   // Asked for only while the draft is empty.
   const draftEmpty =
-    !!currentStoreId &&
-    !isReadOnly &&
-    !editingSent &&
-    sessionQuery.isSuccess &&
-    selectedCount === 0;
+    !!currentStoreId && !isReadOnly && sessionQuery.isSuccess && selectedCount === 0;
   const lastSubmittedQuery = trpc.order.lastSubmitted.useQuery(
     { storeId: currentStoreId ?? '' },
     { enabled: draftEmpty },
@@ -278,35 +249,9 @@ export function OrderPage() {
     : i18n.t('order.action.submitCount', { n: selectedCount });
 
   const viewingOtherBatch = otherBatch !== null;
-  // Changing a sent order in place: every change is saved as it is made,
-  // so the main button only says "done" and goes back to the receipt.
-  const [finishingEdit, setFinishingEdit] = useState(false);
-  const finishEditSent = () => {
-    if (finishingEdit) return;
-    setFinishingEdit(true);
-    void flushAllPendingAdjusts().finally(() => {
-      setFinishingEdit(false);
-      stopEditSent();
-      if (currentStoreId) void utils.order.todaySession.invalidate({ storeId: currentStoreId });
-      // What was sent now includes these changes (domain: submittedSnapshot);
-      // the receipt compares against it.
-      void utils.order.submittedVersion.invalidate();
-    });
-  };
-  // A reviewer picked the order up (or it was approved) while it was being
-  // changed: the page is the receipt again, and says why.
-  useEffect(() => {
-    if (!editSentClosed) return;
-    toast.info(i18n.t('order.editSent.closed'));
-    dismissEditSentClosed();
-  }, [editSentClosed, dismissEditSentClosed, toast, i18n]);
   usePageMainButton(
-    editingSent ? i18n.t('order.editSent.done') : mainButtonText,
+    mainButtonText,
     () => {
-      if (editingSent) {
-        if (selectedCount > 0) finishEditSent();
-        return;
-      }
       if (!canSubmit || selectedCount === 0 || submit.isPending || viewingOtherBatch) return;
       if (!sessionQuery.data) return;
       // Offline, handleSubmit says that submitting needs a network.
@@ -316,20 +261,12 @@ export function OrderPage() {
       // RE-ORD-1 (2026-10-30): while another batch is shown read-only the
       // button would still act on the current draft — tapping it submitted
       // a batch the user was not looking at. No main button there.
-      visible: editingSent
-        ? !viewingOtherBatch
-        : canSubmit && selectedCount > 0 && !sessionBlocked && !viewingOtherBatch,
-      // A sent order is not left empty: the server refuses the change that
-      // would take its last line (order.errors.sentOrderEmpty) and the row
-      // comes back; until then "Done" waits and says why.
-      active: editingSent
-        ? !finishingEdit && selectedCount > 0
-        : selectedCount > 0 && !submit.isPending && !sessionBlocked,
-      inactiveHint: editingSent && selectedCount === 0 ? i18n.t('order.editSent.empty') : undefined,
-      // The count of chosen items goes with the action: the button shows
-      // it where its words do not already say it.
-      icon: editingSent ? 'check' : 'send',
-      badge: editingSent ? undefined : selectedCount,
+      visible: canSubmit && selectedCount > 0 && !sessionBlocked && !viewingOtherBatch,
+      active: selectedCount > 0 && !submit.isPending && !sessionBlocked,
+      // 2026-11-14 (owner): a circle on the nav's row; the count of
+      // chosen items is its badge, the text its name.
+      icon: 'send',
+      badge: selectedCount,
     },
   );
 
@@ -401,8 +338,6 @@ export function OrderPage() {
   // the BROWSER's locale, so the review sheet's subtitle read
   // "Thursday, July 30" above a Chinese item list.
   const dateLabel = dateFmt.weekdayLong(new Date());
-  /** The day this order is for: the store line of the page and of a receipt. */
-  const orderDate = frozenOrderDate(sessionQuery.data, storeDay);
 
   /** Open a batch from the day's list (the default one closes the view). */
   const selectBatch = (id: string) => {
@@ -413,7 +348,7 @@ export function OrderPage() {
     batches: batchesQuery.data ?? [],
     storeId: currentStoreId,
     myMemberId: session.member.memberId,
-    orderDate,
+    dateLabel,
     skus: allSkus,
     categories: categoriesQuery.data ?? [],
     onSelectBatch: selectBatch,
@@ -433,7 +368,6 @@ export function OrderPage() {
         {...receiptProps}
         batch={sessionQuery.data}
         onNewBatch={startNewBatch}
-        onEditSent={canEditSent ? startEditSent : undefined}
         staleWarning={staleWarning}
       />
     );
@@ -452,13 +386,6 @@ export function OrderPage() {
             (top-right pill + MainButton) was visual stutter.
           The sticky strip now carries only the SearchInput + category
           ChipBar — the actual filters the user interacts with. */}
-      {/* The store and the day this order is for. The label left this
-          page on 2026-07-30 for the top strip, and the screen on
-          2026-11-15 with that strip (history below); after that nothing
-          said which store an order was for. On the page's first line,
-          beside the Settings button (2026-12-07; until then the first row
-          of the sticky strip below). */}
-      <PageStoreLine date={orderDate} />
       <StickyPageBar direction="col">
         {canLeaveNewBatch ? (
           <Button
@@ -540,24 +467,8 @@ export function OrderPage() {
         </ChipBar>
       </StickyPageBar>
       {staleWarning}
-      {editingSent ? (
-        <div className="px-4 pt-3">
-          <Banner
-            tone="info"
-            data-testid="order-edit-sent"
-            title={i18n.t('order.editSent.banner.title')}
-          >
-            {i18n.t('order.editSent.banner.body')}
-          </Banner>
-        </div>
-      ) : null}
       {/* ORD-3 (2026-10-30): changes waiting in the outbox were invisible. */}
-      <PendingSyncNotice
-        entries={offline.pendingEntries}
-        saving={offline.savingSlow}
-        onRetry={offline.retryHeld}
-        onDiscard={offline.discardHeld}
-      />
+      <PendingSyncNotice count={pendingChangeCount(offline.pendingEntries)} saving={offline.savingSlow} />
       {rejected ? (
         <div className="px-4 pt-3">
           <RejectedBatchNotice batch={rejected} onOpen={selectBatch} />
@@ -709,14 +620,14 @@ export function OrderPage() {
           // asks for a unit from the list before it saves again.
           initialValue={sessionQuery.data?.extras ?? []}
           isReadOnly={isReadOnly}
-          onSave={saveExtrasHere}
+          onSave={saveExtras}
         />
       ) : null}
 
       {/* O1: the review is an optional look now; the main button submits. */}
       {canSubmit && selectedCount > 0 ? (
         <div className="flex justify-center px-4 py-3">
-          <Button variant="ghost" data-testid="order-view" onClick={() => setReviewOpen(true)}>
+          <Button variant="ghost" onClick={() => setReviewOpen(true)}>
             {i18n.t('order.review.view')}
           </Button>
         </div>

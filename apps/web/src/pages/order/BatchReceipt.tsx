@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { PageStoreLine } from '../../components/PageStoreLine';
 import { Button, SectionLabel, StickyPageBar } from '@compass/ui';
 import { useI18n, useProductName } from '../../hooks/useI18n';
 import { useCurrency } from '../../hooks/useCurrency';
@@ -39,7 +38,7 @@ export function BatchReceipt({
   batches,
   storeId,
   myMemberId,
-  orderDate,
+  dateLabel,
   skus,
   categories,
   onSelectBatch,
@@ -47,7 +46,6 @@ export function BatchReceipt({
   withdrawing,
   onBack,
   onNewBatch,
-  onEditSent,
   staleWarning,
 }: {
   batch: BannerBatch & { totals?: ReviewTotal[]; extras?: ExtraDraft[] };
@@ -57,8 +55,7 @@ export function BatchReceipt({
   >;
   storeId: string;
   myMemberId: string;
-  /** The day the order is for. */
-  orderDate: string;
+  dateLabel: string;
   skus: Parameters<typeof ReceiptList>[0]['skus'];
   categories: Parameters<typeof ReceiptList>[0]['categories'];
   onSelectBatch: (id: string) => void;
@@ -68,8 +65,6 @@ export function BatchReceipt({
   onBack?: () => void;
   /** The page's own sent batch: "Place another order". */
   onNewBatch?: () => void;
-  /** Change this sent order in place; absent once a reviewer has it. */
-  onEditSent?: () => void;
   /** The page's batch failed to refresh (shown under the sticky strip). */
   staleWarning?: ReactNode;
 }) {
@@ -81,28 +76,22 @@ export function BatchReceipt({
   const rejected = otherRejectedBatch(batches, batch.id);
   return (
     <div className="flex flex-col pb-4">
-      {/* The store went to Shell's top strip on 2026-07-30 and off the
-          screen with it on 2026-11-15; it is back before the day, as on the
-          order being filled in: on the page's first line, beside the
-          Settings button (2026-12-07; until then in the strip below). */}
-      <PageStoreLine date={orderDate} />
-      {/* py-1 (RE-VIS-3 / R2-VIS-2, 2026-10-31): the strip is taller than
-          the back button's 44px tap area plus its 1px border. In the
-          default 30px strip the area stuck out of the top edge, under the
-          header. No strip without the button: it would be an empty band. */}
-      {onBack ? (
-        <StickyPageBar direction="col" className="py-1">
-          {/* Review ORD-22 (2026-11): the kit's Button, not a hand-made link (UI-16). */}
-          <Button
-            size="sm"
-            variant="ghost"
-            className="-ml-3 self-start font-semibold"
-            onClick={onBack}
-          >
+      {/* min-h-12 py-1 (RE-VIS-3 / R2-VIS-2, 2026-10-31): the strip is
+          taller than the back button's 44px tap area plus its 1px border.
+          In the default 30px strip the area stuck out of the top edge,
+          under the header. Store moved to Shell's top strip (2026-07-30) —
+          the date is the only page-specific thing this strip carries. */}
+      <StickyPageBar className={onBack ? 'min-h-12 py-1' : undefined}>
+        {onBack ? (
+          // Review ORD-22 (2026-11): the kit's Button, not a hand-made link (UI-16).
+          <Button size="sm" variant="ghost" className="-ml-3 font-semibold" onClick={onBack}>
             <span aria-hidden>‹</span> {i18n.t('order.batches.backToCurrent')}
           </Button>
-        </StickyPageBar>
-      ) : null}
+        ) : null}
+        <span className="ml-auto shrink-0 text-old-label tabular-nums text-[var(--c-fg-muted)]">
+          {dateLabel}
+        </span>
+      </StickyPageBar>
       {staleWarning}
 
       <div className="flex flex-col gap-3 px-4 pt-3">
@@ -122,19 +111,6 @@ export function BatchReceipt({
           onWithdraw={onWithdraw}
           withdrawing={withdrawing}
         />
-        {/* Until a reviewer picks the order up it can be changed where it
-            is. Withdrawing took it out of the review queue, and sending it
-            again told the reviewers of a "new" order a second time. */}
-        {onEditSent ? (
-          <div className="flex flex-col gap-1.5">
-            <Button block variant="pearl" onClick={onEditSent} data-testid="order-edit-sent-start">
-              {i18n.t('order.editSent.action')}
-            </Button>
-            <p className="text-center text-old-label text-[var(--c-fg-muted)]">
-              {i18n.t('order.editSent.hint')}
-            </p>
-          </div>
-        ) : null}
         {/* ORD-13 (2026-10-30): an extras-only batch said "nothing chosen
             yet"; its extras are listed below. */}
         {totals.length > 0 || extras.length === 0 ? (

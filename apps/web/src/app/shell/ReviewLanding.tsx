@@ -4,7 +4,7 @@
  * redraw only this, never the Shell, and it unmounts once decided.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useApprovalStoreFilter, useStoreContext } from '../../hooks/useStoreContext';
+import { useStoreContext } from '../../hooks/useStoreContext';
 import { tabFromDeepLinkPath } from '../../lib/deepLink';
 import { getTg } from '../../lib/telegram';
 import { trpc } from '../../lib/trpc';
@@ -43,10 +43,7 @@ function LandingWatch({
   const storeCtx = useStoreContext();
   const oneStore = storeCtx.kind === 'specific';
   // The bottom nav's query: same input, same cache (restored on start).
-  // Over every store for someone who approves for several: the Approval
-  // page's own query (lib/approvalScope.ts).
-  const approvalFilter = useApprovalStoreFilter();
-  const counts = trpc.nav.counts.useQuery(approvalFilter ?? {}, {
+  const counts = trpc.nav.counts.useQuery(oneStore ? { storeId: storeCtx.storeId } : {}, {
     enabled: oneStore && visibleKeys.includes('approve'),
     retry: false,
   });

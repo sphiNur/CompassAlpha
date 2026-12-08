@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, onlineManager, useQueryClient } from '@tanstack/react-query';
 import { ConfirmProvider, ThemeProvider, ToastProvider } from '@compass/ui';
 import { initLogger, getLogger } from '@compass/telemetry';
@@ -7,7 +7,6 @@ import { CLIENT_LOG_BATCH_MAX, CLIENT_LOG_BATCH_MAX_BYTES } from '@compass/contr
 import { trpc, buildTrpcClient, sendClientLogs } from '../lib/trpc';
 import { runningBuildId } from '../lib/build';
 import { reportLastReload } from '../lib/reload';
-import { startUsage } from '../lib/usage';
 import {
   cacheOwner,
   clearPersistedQueries,
@@ -21,10 +20,10 @@ import { useScrollTapSuppression } from '../hooks/useScrollTapSuppression';
 import { useVersionCheck } from '../hooks/useVersionCheck';
 import { useRealtime } from '../hooks/useRealtime';
 import { useRefetchFailedOnReconnect } from '../hooks/useRefetchFailedOnReconnect';
+import { useOutboxReplay } from '../hooks/useOutboxReplay';
 import { useWarmRunQueries } from './useWarmRunQueries';
 import { AuthGate } from './AuthGate';
-import { KitPreviewGate } from './KitPreviewGate';
-import { ShellSwitch } from './ShellSwitch';
+import { Shell } from './Shell';
 import { UiLabelsBridge } from './UiLabelsBridge';
 
 const isBrowser = typeof window !== 'undefined';
@@ -44,11 +43,6 @@ if (compassWindow && !compassWindow.__compassLoggerBooted) {
   // never reached system.log and the debug page's server tab was empty.
   logger.setTransport(sendClientLogs);
   reportLastReload();
-  startUsage();
-  // Loaded after start (it also reports the device): not needed to draw the
-  // first page, and the startup chunk has a size budget
-  // (scripts/check-entry-budget.ts).
-  void import('../lib/stallWatch').then((m) => m.startStallWatch()).catch(() => undefined);
 
   window.addEventListener('error', (e) => {
     try {
@@ -122,46 +116,11 @@ function QueryConsumers({ children }: { children: ReactNode }) {
   useVersionCheck();
   useRefetchFailedOnReconnect();
   useQueryCachePersistence();
+  // CMP-FE-3: writes queued offline on any page replay from here.
+  useOutboxReplay();
   // DX-PFE-3: the purchase tab's run queries start before the gates below.
   useWarmRunQueries();
-  return (
-    <>
-      <OutboxReplayLoader />
-      {children}
-    </>
-  );
-}
-
-/**
- * CMP-FE-3: writes queued offline on any page replay from here
- * (hooks/useOutboxReplay.ts). P2-08 (2026-12): loaded after start, like
- * the stall watch above: the outbox is not needed to draw the first page,
- * and the startup chunk has a size budget. Until it has loaded, a write a
- * page queues stays queued; the replay's first act is a flush. Without a
- * connection the load is tried again, as the replay itself would be.
- */
-function OutboxReplayLoader() {
-  const [Replay, setReplay] = useState<ComponentType | null>(null);
-  useEffect(() => {
-    let timer = 0;
-    let gone = false;
-    const load = () => {
-      import('../hooks/useOutboxReplay').then(
-        (m) => {
-          if (!gone) setReplay(() => m.OutboxReplay);
-        },
-        () => {
-          if (!gone) timer = window.setTimeout(load, 15_000);
-        },
-      );
-    };
-    load();
-    return () => {
-      gone = true;
-      window.clearTimeout(timer);
-    };
-  }, []);
-  return Replay ? <Replay /> : null;
+  return <>{children}</>;
 }
 
 /** Longest the first screen waits for the saved copy before drawing anyway. */
@@ -255,21 +214,17 @@ export function App() {
             (useConfirm), not Telegram's native popup. */}
         <ConfirmProvider>
           <ToastProvider>
-            {/* P2-04: the component preview of the new interface, when
-                this start asks for it; nothing below is started then. */}
-            <KitPreviewGate>
-              <trpc.Provider client={trpcClient} queryClient={queryClient}>
-                <QueryClientProvider client={queryClient}>
-                  <QueryConsumers>
-                    <AuthGate>
-                      <CacheRestoreGate>
-                        <ShellSwitch />
-                      </CacheRestoreGate>
-                    </AuthGate>
-                  </QueryConsumers>
-                </QueryClientProvider>
-              </trpc.Provider>
-            </KitPreviewGate>
+            <trpc.Provider client={trpcClient} queryClient={queryClient}>
+              <QueryClientProvider client={queryClient}>
+                <QueryConsumers>
+                  <AuthGate>
+                    <CacheRestoreGate>
+                      <Shell />
+                    </CacheRestoreGate>
+                  </AuthGate>
+                </QueryConsumers>
+              </QueryClientProvider>
+            </trpc.Provider>
           </ToastProvider>
         </ConfirmProvider>
       </UiLabelsBridge>

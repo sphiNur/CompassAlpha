@@ -26,8 +26,7 @@ type AddedSince =
   | 'storeRanks'
   | 'adminStoreIds'
   | 'inactiveAdminStoreIds'
-  | 'storePermissions'
-  | 'ui';
+  | 'storePermissions';
 
 /**
  * The signed-in session: what auth.me and the sign-in calls return

@@ -19,18 +19,4 @@ describe('defaultReportStore', () => {
     expect(defaultReportStore({ kind: 'specific', storeId: 'other' }, stores)).toBe('');
     expect(defaultReportStore({ kind: 'specific', storeId: 'north' }, undefined)).toBe('');
   });
-
-  // 2026-12: History, for a reader of several stores.
-  test('History: a reader of several stores starts on all of them', () => {
-    const several = { allWhenSeveral: true };
-    expect(defaultReportStore({ kind: 'specific', storeId: 'north' }, stores, several)).toBe('');
-  });
-
-  test('History: a reader of one store still starts on it', () => {
-    const several = { allWhenSeveral: true };
-    const one = [{ id: 'north' }];
-    expect(defaultReportStore({ kind: 'specific', storeId: 'north' }, one, several)).toBe('north');
-    // And Finance, which does not ask for it, is as before.
-    expect(defaultReportStore({ kind: 'specific', storeId: 'north' }, stores)).toBe('north');
-  });
 });

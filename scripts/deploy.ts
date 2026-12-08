@@ -55,9 +55,7 @@
  *      so it runs before the migrations)
  *   3.7 when a migration is pending, a backup (compass-backup.service),
  *      then the migrations
- *   4b. give the new bundle the hashed files of the last two releases, so
- *      a page opened before the deploy still finds its chunks, and
- *      swap the new bundle into place (dist → dist.prev, dist.next →
+ *   4b. swap the new bundle into place (dist → dist.prev, dist.next →
  *      dist). The api reads web/dist/build-id.txt for /health/version so
  *      running clients see a version mismatch and prompt reload.
  *   4c. systemctl restart compass-api compass-worker, then wait for
@@ -135,11 +133,9 @@ import {
   staleWorkspacesScript,
   sshOptions,
   stageSeedScript,
-  swapWebBundleScript,
   stageTarScript,
   toolchainProblems,
   toolchainScript,
-  unitsScript,
   workerSettingsScript,
 } from './lib/deployRemote';
 import { UNIT_TEST_DIRS, unitGateEnv } from './lib/testTargets';
@@ -785,6 +781,23 @@ function installScript(): string {
 }
 
 /** Shell script: the systemd units and helpers from the tree on disk. */
+function unitsScript(): string {
+  // M3.18 (2026-05-16): compass-api.service now ships in the repo too;
+  // earlier it was hand-edited on the server and absent from version
+  // control, leaving the unit at risk of drift on a host rebuild.
+  return [
+    `sudo cp ${APP_DIR}/infra/systemd/compass-api.service /etc/systemd/system/compass-api.service`,
+    `sudo cp ${APP_DIR}/infra/systemd/compass-worker.service /etc/systemd/system/compass-worker.service`,
+    `sudo cp ${APP_DIR}/infra/systemd/compass-app-tunnel.service /etc/systemd/system/compass-app-tunnel.service`,
+    `sudo cp ${APP_DIR}/infra/systemd/compass-origin-watch.service /etc/systemd/system/compass-origin-watch.service`,
+    `sudo cp ${APP_DIR}/infra/systemd/compass-origin-watch.timer /etc/systemd/system/compass-origin-watch.timer`,
+    `sudo install -m 755 ${APP_DIR}/infra/tunnel/compass-origin-watch.sh /usr/local/bin/compass-origin-watch`,
+    'sudo systemctl daemon-reload',
+    'sudo systemctl enable compass-api.service compass-worker.service',
+    'sudo systemctl enable --now compass-app-tunnel.service compass-origin-watch.timer',
+  ].join(' && ');
+}
+
 /**
  * Review OPS-01 (2026-11-09): a step between the extract and the restart
  * failed. The disk has the new release while the api and worker still run
@@ -1116,9 +1129,16 @@ if (!DRY) {
   if (!ROLLBACK) {
     step('4b. swap the new web bundle into place (dist → dist.prev, dist.next → dist)');
     try {
-      // With the hashed files of the last releases, so a page opened
-      // before this deploy still finds its chunks (swapWebBundleScript).
-      ssh(swapWebBundleScript());
+      ssh(
+        [
+          'set -e',
+          `cd ${APP_DIR}/apps/web`,
+          'test -f dist.next/index.html',
+          'rm -rf dist.prev',
+          'if [ -d dist ]; then mv dist dist.prev; fi',
+          'mv dist.next dist',
+        ].join(' && '),
+      );
     } catch (err) {
       abortAfterExtract('swapping in the web bundle FAILED', err);
     }
@@ -1189,10 +1209,7 @@ if (!DRY) {
   }
 
   step('verify deployed assets');
-  // The entry index.html names: the folder also holds earlier releases'.
-  const newHash = ssh(
-    `grep -o 'assets/index-[^"]*\\.js' ${APP_DIR}/apps/web/dist/index.html | head -1`,
-  ).trim();
+  const newHash = ssh(`ls ${APP_DIR}/apps/web/dist/assets/index-*.js | head -1`).trim();
   console.log(`  bundle: ${newHash}`);
   try {
     const buildId = ssh(`cat ${APP_DIR}/apps/web/dist/build-id.txt`).trim();
@@ -1228,33 +1245,6 @@ if (ROLLBACK && !DRY) {
   }
 }
 
-// The deep browser smoke finds things by test ids the pages gained on
-// 2026-12 (roadmap P2-01). A rollback to a release from before them cannot
-// be walked by it; say so instead of calling the rollback failed. The
-// render smoke only needs ids that release already has.
-let deepSmokeCanWalk = true;
-if (ROLLBACK && !DRY) {
-  const hasIds = ssh(
-    `grep -q 'data-testid="run-empty"' ${APP_DIR}/apps/web/src/pages/RunPage.tsx && echo yes || echo no`,
-  ).trim();
-  deepSmokeCanWalk = hasIds === 'yes';
-}
-
-// The same for the second interface (roadmap P2-03): a release from before
-// its frame has nothing for that walk to open.
-let renderSmokeEnv: NodeJS.ProcessEnv = process.env;
-if (ROLLBACK && !DRY) {
-  const hasFrame = ssh(
-    `test -f ${APP_DIR}/apps/web/src/next/app/Frame.tsx && echo yes || echo no`,
-  ).trim();
-  if (hasFrame !== 'yes') {
-    console.log(
-      '  \x1b[33m⚠ restored release predates the second interface — its walk is left out\x1b[0m',
-    );
-    renderSmokeEnv = { ...process.env, COMPASS_SMOKE_NO_NEXT_SHELL: '1' };
-  }
-}
-
 step('6. server-side smoke');
 const sm = spawnSync('bun', ['run', join(__dirname, 'smoke.ts')], {
   stdio: 'inherit',
@@ -1269,7 +1259,6 @@ if (sm.status !== 0) {
 step('7. browser smoke (shallow: render check)');
 const bsm = spawnSync('node', ['--experimental-strip-types', join(__dirname, 'browser-smoke.ts')], {
   stdio: 'inherit',
-  env: renderSmokeEnv,
   timeout: LIMIT.smoke,
 });
 if (bsm.status !== 0) {
@@ -1278,20 +1267,14 @@ if (bsm.status !== 0) {
 }
 
 step('8. browser smoke (deep: clicks, qty, submit, navigate)');
-if (deepSmokeCanWalk) {
-  const bsd = spawnSync(
-    'node',
-    ['--experimental-strip-types', join(__dirname, 'browser-smoke-deep.ts')],
-    { stdio: 'inherit', timeout: LIMIT.smoke },
-  );
-  if (bsd.status !== 0) {
-    console.error(`\x1b[31m✖ deep browser smoke FAILED${stoppedNote(bsd, LIMIT.smoke)}\x1b[0m`);
-    process.exit(1);
-  }
-} else {
-  console.log(
-    '  \x1b[33m⚠ the restored release predates the test ids the deep smoke uses — not walked\x1b[0m',
-  );
+const bsd = spawnSync(
+  'node',
+  ['--experimental-strip-types', join(__dirname, 'browser-smoke-deep.ts')],
+  { stdio: 'inherit', timeout: LIMIT.smoke },
+);
+if (bsd.status !== 0) {
+  console.error(`\x1b[31m✖ deep browser smoke FAILED${stoppedNote(bsd, LIMIT.smoke)}\x1b[0m`);
+  process.exit(1);
 }
 
 console.log(

@@ -74,16 +74,17 @@ export function splitsAddUp(
 export function purchaseDraftCheck(d: PurchaseFormDraft): {
   splitTotal: number;
   splitMatches: boolean;
+  reasonOk: boolean;
   canSubmit: boolean;
   /**
    * UX-05 (2026-11-13): what else keeps Save disabled, for the line over
-   * it. A split that does not add up is said on the button itself, so it
-   * is not repeated here. (2026-12: changing a record no longer waits for
-   * a reason; one typed is still sent.)
+   * it. A split that does not add up and a missing reason are said on the
+   * button itself, so they are not repeated here.
    */
   blockedBy: 'qty' | 'price' | 'storePrice' | null;
 } {
   const { splitTotal, splitMatches } = splitsAddUp(d.splits, d.actualQty);
+  const reasonOk = !d.isEdit || d.reason.trim().length > 0;
   // R2-BUY-2: prices in the server's format (above 0, ≤12 digits, ≤2
   // decimals), so a refused figure never reaches the 5× check or the API.
   const splitPricesOk =
@@ -96,16 +97,18 @@ export function purchaseDraftCheck(d: PurchaseFormDraft): {
   return {
     splitTotal,
     splitMatches,
-    canSubmit: qtyOk && priceOk && splitMatches && splitPricesOk,
-    blockedBy: !splitMatches
-      ? null
-      : !qtyOk
-        ? 'qty'
-        : !priceOk
-          ? 'price'
-          : !splitPricesOk
-            ? 'storePrice'
-            : null,
+    reasonOk,
+    canSubmit: qtyOk && priceOk && splitMatches && reasonOk && splitPricesOk,
+    blockedBy:
+      !splitMatches || !reasonOk
+        ? null
+        : !qtyOk
+          ? 'qty'
+          : !priceOk
+            ? 'price'
+            : !splitPricesOk
+              ? 'storePrice'
+              : null,
   };
 }
 

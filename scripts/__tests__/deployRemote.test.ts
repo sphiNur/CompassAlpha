@@ -11,7 +11,6 @@ import { spawn, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
-  readdirSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -54,13 +53,10 @@ import {
   sshOptions,
   staleWorkspacesScript,
   stageSeedScript,
-  swapWebBundleScript,
   toolchainProblems,
   toolchainScript,
   workerSettingsScript,
   WORKSPACE_GLOBS,
-  unitsScript,
-  OPTIONAL_UNITS,
 } from '../lib/deployRemote';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
@@ -187,131 +183,6 @@ describe('rollback snapshot', () => {
 
 // Review OPS-01 (2026-11-09): a deploy that failed after extracting left a
 // tree that never ran, and the next deploy kept it as its rollback point.
-describe("the web bundle swap keeps earlier releases' hashed files", () => {
-  /** A tree with no bundle yet; `build(n)` is what `vite build` leaves in dist.next. */
-  function webTree() {
-    const home = mkdtempSync(join(tmpdir(), 'deploy-swap-'));
-    dirs.push(home);
-    const app = join(home, 'compass-alpha');
-    mkdirSync(join(app, 'apps/web'), { recursive: true });
-    const build = (n: number, extra: Record<string, string> = {}) => {
-      rmSync(join(app, 'apps/web/dist.next'), { recursive: true, force: true });
-      put(app, 'apps/web/dist.next/index.html', `html ${n}`);
-      put(app, 'apps/web/dist.next/build-id.txt', `build-${n}`);
-      put(app, `apps/web/dist.next/assets/index-R${n}.js`, `entry ${n}`);
-      put(app, `apps/web/dist.next/assets/OrderPage-R${n}.js`, `order ${n}`);
-      // A chunk whose content did not change keeps its name across builds.
-      put(app, 'apps/web/dist.next/assets/vendor-SAME.js', 'vendor');
-      for (const [rel, body] of Object.entries(extra)) put(app, `apps/web/dist.next/${rel}`, body);
-    };
-    const swap = () => bash(swapWebBundleScript(app));
-    const assets = () => readdirSync(join(app, 'apps/web/dist/assets')).sort();
-    return { app, build, swap, assets };
-  }
-
-  test('the first bundle on a server: swapped in, nothing to carry', () => {
-    const { app, build, swap, assets } = webTree();
-    build(1);
-    expect(swap().status).toBe(0);
-    expect(assets()).toEqual(['OrderPage-R1.js', 'index-R1.js', 'vendor-SAME.js']);
-    expect(read(app, 'apps/web/dist/index.html')).toBe('html 1');
-    expect(existsSync(join(app, 'apps/web/dist.next'))).toBe(false);
-    expect(existsSync(join(app, 'apps/web/dist.prev'))).toBe(false);
-  });
-
-  test('a page opened on the previous release still finds its chunks', () => {
-    const { app, build, swap, assets } = webTree();
-    build(1);
-    swap();
-    build(2);
-    expect(swap().status).toBe(0);
-    expect(assets()).toEqual([
-      'OrderPage-R1.js',
-      'OrderPage-R2.js',
-      'index-R1.js',
-      'index-R2.js',
-      'vendor-SAME.js',
-    ]);
-    expect(read(app, 'apps/web/dist/assets/OrderPage-R1.js')).toBe('order 1');
-    // The page itself is the new one, and dist.prev is the old bundle whole.
-    expect(read(app, 'apps/web/dist/index.html')).toBe('html 2');
-    expect(read(app, 'apps/web/dist/build-id.txt')).toBe('build-2');
-    expect(read(app, 'apps/web/dist.prev/index.html')).toBe('html 1');
-    expect(read(app, 'apps/web/dist.prev/assets/index-R1.js')).toBe('entry 1');
-  });
-
-  test('two earlier releases are kept, the third is dropped', () => {
-    const { build, swap, assets } = webTree();
-    for (const n of [1, 2, 3, 4]) {
-      build(n);
-      expect(swap().status).toBe(0);
-    }
-    const names = assets();
-    expect(names).toContain('index-R4.js');
-    expect(names).toContain('OrderPage-R3.js');
-    expect(names).toContain('OrderPage-R2.js');
-    expect(names.filter((n) => n.includes('-R1.'))).toEqual([]);
-    // A file every build made is there once, and stays.
-    expect(names.filter((n) => n === 'vendor-SAME.js')).toHaveLength(1);
-  });
-
-  test('a live bundle from before the lists counts as one release', () => {
-    const { app, build, swap, assets } = webTree();
-    put(app, 'apps/web/dist/index.html', 'html 0');
-    put(app, 'apps/web/dist/assets/index-R0.js', 'entry 0');
-    build(1);
-    expect(swap().status).toBe(0);
-    expect(assets()).toContain('index-R0.js');
-    build(2);
-    swap();
-    expect(assets()).toContain('index-R0.js');
-    build(3);
-    swap();
-    expect(assets().filter((n) => n.includes('-R0.'))).toEqual([]);
-  });
-
-  test('a new file is never replaced by an old one of the same name', () => {
-    const { app, build, swap } = webTree();
-    build(1, { 'assets/logo.svg': 'old logo' });
-    swap();
-    build(2, { 'assets/logo.svg': 'new logo' });
-    swap();
-    expect(read(app, 'apps/web/dist/assets/logo.svg')).toBe('new logo');
-    expect(read(app, 'apps/web/dist.prev/assets/logo.svg')).toBe('old logo');
-  });
-
-  test('a build that made no page: nothing is swapped, the live bundle stays', () => {
-    const { app, build, swap } = webTree();
-    build(1);
-    swap();
-    build(2);
-    rmSync(join(app, 'apps/web/dist.next/index.html'));
-    expect(swap().status).not.toBe(0);
-    expect(read(app, 'apps/web/dist/index.html')).toBe('html 1');
-  });
-
-  test('snapshot and restore take the kept files with the bundle', () => {
-    const { app, build, swap, assets } = webTree();
-    const prev = join(dirname(app), 'compass-alpha.prev.tar.gz');
-    build(1);
-    swap();
-    build(2);
-    swap();
-    const before = assets();
-    expect(bash(snapshotScript(app, prev)).status).toBe(0);
-    build(3);
-    swap();
-    expect(bash(restoreScript(app, prev)).status).toBe(0);
-    expect(read(app, 'apps/web/dist/index.html')).toBe('html 2');
-    expect(assets()).toEqual(before);
-    // The next deploy after a rollback carries on from the restored lists.
-    build(4);
-    expect(swap().status).toBe(0);
-    expect(assets()).toContain('OrderPage-R2.js');
-    expect(assets()).toContain('OrderPage-R1.js');
-  });
-});
-
 describe('a deploy that stopped after extracting', () => {
   test('is not kept as the rollback point: the snapshot from before it stays', () => {
     const { app, prev } = liveTree();
@@ -1067,87 +938,6 @@ function bashAsync(script: string): Promise<{ status: number | null; stdout: str
 
 // 2026-11-12: the deploy could not tell an api that did not start from a
 // broken way to it, so it put nothing back (review OPS-01).
-describe('the units of the tree on disk', () => {
-  const ALWAYS = [
-    'compass-api.service',
-    'compass-worker.service',
-    'compass-app-tunnel.service',
-    'compass-origin-watch.service',
-    'compass-origin-watch.timer',
-  ];
-
-  /**
-   * A server: the release in `app`, systemd's directory, and a `sudo` and
-   * a `systemctl` that only write down what they were asked.
-   */
-  function server(units: readonly string[]) {
-    const home = mkdtempSync(join(tmpdir(), 'deploy-units-'));
-    dirs.push(home);
-    const app = join(home, 'compass-alpha');
-    for (const unit of units) put(app, `infra/systemd/${unit}`, `unit ${unit}`);
-    put(app, 'infra/tunnel/compass-origin-watch.sh', '#!/bin/sh');
-    for (const dir of ['etc', 'bin', 'stubs']) mkdirSync(join(home, dir));
-    put(home, 'stubs/sudo', '#!/bin/sh\nexec "$@"\n');
-    put(home, 'stubs/systemctl', `#!/bin/sh\necho "$*" >> "${home}/systemctl.log"\n`);
-    bash(`chmod +x "${home}/stubs/sudo" "${home}/stubs/systemctl"`);
-    const run = () =>
-      bash(`PATH="${home}/stubs:$PATH"; ${unitsScript(app, join(home, 'etc'), join(home, 'bin'))}`);
-    return { home, app, run };
-  }
-  const calls = (home: string) => read(home, 'systemctl.log').trim().split('\n');
-
-  test('a release with every unit: all are copied, then reloaded and enabled', () => {
-    const { home, run } = server([...ALWAYS, ...OPTIONAL_UNITS]);
-    expect(run().status).toBe(0);
-    for (const unit of [...ALWAYS, ...OPTIONAL_UNITS]) {
-      expect(read(home, `etc/${unit}`)).toBe(`unit ${unit}`);
-    }
-    expect(existsSync(join(home, 'bin/compass-origin-watch'))).toBe(true);
-    expect(calls(home)).toEqual([
-      'daemon-reload',
-      'enable compass-api.service compass-worker.service',
-      'enable --now compass-app-tunnel.service compass-origin-watch.timer',
-    ]);
-  });
-
-  test('a release from before the alert unit (a rollback): the script still reaches the end', () => {
-    // The unit a newer release installed is still in systemd's directory.
-    const { home, run } = server(ALWAYS);
-    for (const unit of OPTIONAL_UNITS) put(home, `etc/${unit}`, 'left by the newer release');
-    const result = run();
-    expect(result.stderr).toBe('');
-    expect(result.status).toBe(0);
-    for (const unit of ALWAYS) expect(read(home, `etc/${unit}`)).toBe(`unit ${unit}`);
-    // Its script is not on the disk any more, so the unit goes too.
-    for (const unit of OPTIONAL_UNITS) expect(existsSync(join(home, `etc/${unit}`))).toBe(false);
-    expect(calls(home)).toEqual([
-      'daemon-reload',
-      'enable compass-api.service compass-worker.service',
-      'enable --now compass-app-tunnel.service compass-origin-watch.timer',
-    ]);
-  });
-
-  test('that older release on a server that never had the alert unit', () => {
-    const { home, run } = server(ALWAYS);
-    expect(run().status).toBe(0);
-    expect(calls(home)).toHaveLength(3);
-  });
-
-  test('a unit every release ships is still required', () => {
-    const { home, run } = server(ALWAYS.filter((unit) => unit !== 'compass-worker.service'));
-    expect(run().status).not.toBe(0);
-    expect(existsSync(join(home, 'systemctl.log'))).toBe(false);
-  });
-
-  test('deploy.ts has one script for the units, the one tested here', () => {
-    const deploy = readFileSync(join(ROOT, 'scripts/deploy.ts'), 'utf8');
-    expect(deploy).not.toMatch(/function unitsScript/);
-    expect(deploy).not.toMatch(/sudo cp [^\n]*infra\/systemd/);
-    // After the extract, after a failed step is undone, after a release is put back.
-    expect(deploy.match(/ssh\(unitsScript\(\)\)/g)?.length).toBe(3);
-  });
-});
-
 describe('asking the api on the server itself', () => {
   function api(status: number) {
     return Bun.serve({

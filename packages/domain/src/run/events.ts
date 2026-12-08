@@ -216,9 +216,8 @@ export type RunEvent =
         actualQty: string;
         receiptPhotoUrl: string | null;
         storeSplits: StoreSplitPayload[];
-        // Why we're revising — short free-text, ≤500 chars. '' when the
-        // person gave none (allowed since 2026-12; every earlier event
-        // has one).
+        // Why we're revising — short free-text, ≤500 chars. Required so
+        // an audit can answer "why did this change?" later.
         reason: string;
         // M1.14: payment method may also be revised (e.g. operator
         // realised they paid by transfer not cash). Optional for

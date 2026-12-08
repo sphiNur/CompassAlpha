@@ -5,12 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import type { schema } from '@compass/db';
-import {
-  expensesForReader,
-  itemsForStoreReader,
-  orderedQtyBySku,
-  splitsForReader,
-} from '../services/runReaderView';
+import { expensesForReader, itemsForStoreReader, splitsForReader } from '../services/runReaderView';
 
 const A = 'store-a';
 const B = 'store-b';
@@ -221,28 +216,5 @@ describe('expensesForReader', () => {
 
   test("an expense of none of the reader's stores is left out", () => {
     expect(expensesForReader([expense([{ storeId: B, qty: '2' }])], new Set([A]))).toEqual([]);
-  });
-});
-
-describe('orderedQtyBySku', () => {
-  const items = [
-    item({ skuId: 'tomato', plannedQty: '10' }),
-    // The purchaser added it at 2 and later bought 6: the plan says 2.
-    { ...item({ skuId: 'salt', plannedQty: '2', purchasedQty: '6' }), addedByPurchaser: true },
-    item({ skuId: 'nothing', plannedQty: '0' }),
-  ];
-
-  test('a reader of every store: the plan, but not for a row the purchaser added', () => {
-    expect([...orderedQtyBySku(items, [], false)]).toEqual([['tomato', '10']]);
-  });
-
-  test('a reader limited to some stores: what those stores asked for, and nothing else', () => {
-    // Their stores asked for 3 + 1 tomatoes; the salt reached them unasked.
-    const demand = [
-      { skuId: 'tomato', qty: '3' },
-      { skuId: 'tomato', qty: '1' },
-      { skuId: 'pepper', qty: '0' },
-    ];
-    expect([...orderedQtyBySku(items, demand, true)]).toEqual([['tomato', '4']]);
   });
 });

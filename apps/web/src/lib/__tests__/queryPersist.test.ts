@@ -10,7 +10,6 @@ import {
   RESAVE_UNCHANGED_MS,
   cacheOwner,
   clearPersistedQueries,
-  dropUnprovenCopy,
   isFreshEnough,
   isRestorable,
   mergeForSave,
@@ -19,8 +18,6 @@ import {
   restoreQueryCache,
   shouldPersistQuery,
   startQueryPersistence,
-  OFFLINE_COPY_VERSION,
-  type PersistedCache,
   type CacheStorage,
 } from '../queryPersist';
 
@@ -80,28 +77,13 @@ describe('whose copy it is', () => {
     expect(cacheOwner(null)).toBeNull();
   });
 
-  it('is restored only for the same person and organisation, in the same shape, while fresh', () => {
-    const v = OFFLINE_COPY_VERSION;
-    const versioned = { ...saved, version: v };
-    expect(isRestorable(versioned, 'u1:o1', v, now)).toBe(true);
-    expect(isRestorable(versioned, 'u2:o1', v, now)).toBe(false);
-    expect(isRestorable(versioned, 'u1:o2', v, now)).toBe(false);
-    expect(isRestorable(versioned, null, v, now)).toBe(false);
-    expect(isRestorable({ ...versioned, savedAt: now - MAX_AGE_MS - 1 }, 'u1:o1', v, now)).toBe(
-      false,
-    );
-  });
-
-  // P2-08 (2026-12): every deploy used to throw the copy away.
-  it('a copy another build saved is restored; one of another shape is not', () => {
-    const v = OFFLINE_COPY_VERSION;
-    expect(isRestorable({ ...saved, build: 'another-build', version: v }, 'u1:o1', v, now)).toBe(
-      true,
-    );
-    expect(isRestorable({ ...saved, version: v - 1 }, 'u1:o1', v, now)).toBe(false);
-    expect(isRestorable({ ...saved, version: v + 1 }, 'u1:o1', v, now)).toBe(false);
-    // Saved before versions existed: it was bound to its build.
-    expect(isRestorable(saved, 'u1:o1', v, now)).toBe(false);
+  it('is restored only for the same person, organisation and build, while fresh', () => {
+    expect(isRestorable(saved, 'u1:o1', 'b1', now)).toBe(true);
+    expect(isRestorable(saved, 'u2:o1', 'b1', now)).toBe(false);
+    expect(isRestorable(saved, 'u1:o2', 'b1', now)).toBe(false);
+    expect(isRestorable(saved, 'u1:o1', 'b2', now)).toBe(false);
+    expect(isRestorable(saved, null, 'b1', now)).toBe(false);
+    expect(isRestorable({ ...saved, savedAt: now - MAX_AGE_MS - 1 }, 'u1:o1', 'b1', now)).toBe(false);
   });
 });
 
@@ -193,68 +175,6 @@ describe('save and restore', () => {
     expect(store.size).toBe(1);
     await clearPersistedQueries(kv);
     expect(store.size).toBe(0);
-  });
-});
-
-// P2-08 (2026-12): the copy outlives a deploy. A change of shape nobody
-// bumped OFFLINE_COPY_VERSION for shows as a page that fails to draw.
-describe("another build's copy", () => {
-  const STORAGE_KEY = 'queryCache:v1';
-  /** Saves `run.list` and re-tags the copy as saved by `build`. */
-  async function savedBy(build: string) {
-    const qc = new QueryClient();
-    const stop = startQueryPersistence(qc, () => 'u1:o1', kv, 0);
-    qc.setQueryData(key('run.list'), [{ id: 'old shape' }]);
-    qc.setQueryData(key('run.get', { runId: 'r' }), { id: 'r' });
-    await tick();
-    stop();
-    const copy = (await kv.get<PersistedCache>(STORAGE_KEY))!;
-    expect(copy.version).toBe(OFFLINE_COPY_VERSION);
-    await kv.set(STORAGE_KEY, { ...copy, build });
-    return copy;
-  }
-
-  it('is restored, and dropped once a page fails to draw', async () => {
-    await savedBy('the-build-before');
-    const qc = new QueryClient();
-    await restoreQueryCache(qc, 'u1:o1', kv);
-    expect(qc.getQueryData(key('run.list'))).toEqual([{ id: 'old shape' }]);
-    // One of the two has been loaded again since the start.
-    qc.setQueryData(key('run.get', { runId: 'r' }), { id: 'r', fresh: true });
-
-    expect(dropUnprovenCopy()).toBe(true);
-    // The restored answer is gone; the one the server sent since stays.
-    expect(qc.getQueryData(key('run.list'))).toBeUndefined();
-    expect(qc.getQueryData(key('run.get', { runId: 'r' }))).toEqual({ id: 'r', fresh: true });
-    await tick();
-    expect(store.size).toBe(0);
-    // Once per start: a page that fails again is not retried for ever.
-    expect(dropUnprovenCopy()).toBe(false);
-  });
-
-  it("this build's own copy is not suspected", async () => {
-    const copy = await savedBy('whatever');
-    await kv.set(STORAGE_KEY, copy);
-    const qc = new QueryClient();
-    await restoreQueryCache(qc, 'u1:o1', kv);
-    expect(qc.getQueryData(key('run.list'))).toEqual([{ id: 'old shape' }]);
-    expect(dropUnprovenCopy()).toBe(false);
-    expect(qc.getQueryData(key('run.list'))).toEqual([{ id: 'old shape' }]);
-  });
-
-  it('a copy of another shape is thrown away unread', async () => {
-    const copy = await savedBy('the-build-before');
-    await kv.set(STORAGE_KEY, { ...copy, version: OFFLINE_COPY_VERSION - 1 });
-    const qc = new QueryClient();
-    await restoreQueryCache(qc, 'u1:o1', kv);
-    expect(qc.getQueryData(key('run.list'))).toBeUndefined();
-    await tick();
-    expect(store.size).toBe(0);
-    expect(dropUnprovenCopy()).toBe(false);
-  });
-
-  it('nothing restored: nothing to drop', () => {
-    expect(dropUnprovenCopy()).toBe(false);
   });
 });
 

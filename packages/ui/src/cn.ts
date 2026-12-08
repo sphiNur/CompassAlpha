@@ -10,10 +10,6 @@ import { extendTailwindMerge } from 'tailwind-merge';
  */
 const twMerge = extendTailwindMerge({
   extend: {
-    // The new interface's control sizes (tailwind.preset.js, NEXT_SPACING):
-    // named here so `h-tap` replaces an earlier height and `px-page` an
-    // earlier padding.
-    theme: { spacing: ['tap', 'key', 'action', 'row', 'dock', 'page'] },
     classGroups: {
       'font-size': [
         {
@@ -27,15 +23,6 @@ const twMerge = extendTailwindMerge({
             'old-label',
             'old-meta',
             'old-tiny',
-            // The new interface's scale (tailwind.preset.js, NEXT_FONT_SIZE_SCALE).
-            'hero',
-            'head',
-            'num',
-            'title',
-            'body',
-            'sub',
-            'min',
-            'bar',
           ],
         },
       ],

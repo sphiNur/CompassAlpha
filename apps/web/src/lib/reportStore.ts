@@ -15,24 +15,11 @@ export type StoreContextLike =
   | { kind: 'all' }
   | { kind: 'none' };
 
-export interface ReportStoreOptions {
-  /**
-   * History (2026-12): a reader of several stores starts on all of them.
-   * A purchaser buys for every store and an owner pays for every store;
-   * both opened History on one store's share of the night, in the place
-   * where the night's spend is read. A reader of one store still starts
-   * on it. The page's own chips say which store a total is for.
-   */
-  allWhenSeveral?: boolean;
-}
-
 /** '' means all the stores the reader may see. */
 export function defaultReportStore(
   context: StoreContextLike,
   readableStores: ReadonlyArray<{ id: string }> | undefined,
-  options: ReportStoreOptions = {},
 ): string {
   if (context.kind !== 'specific' || !readableStores) return '';
-  if (options.allWhenSeveral && readableStores.length > 1) return '';
   return readableStores.some((store) => store.id === context.storeId) ? context.storeId : '';
 }

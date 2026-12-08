@@ -646,60 +646,6 @@ describe('order.decide (per-contributor lines)', () => {
 });
 
 // M1.8 (2026-05-07): session-level "其他物品" free-text note.
-describe('a sent order keeps at least one line while its sender changes it', () => {
-  const adjust = (skuId: string, qty: string, actor: ActorCtx = staff()) =>
-    ({ type: 'AdjustItem', skuId, qty, sku: sku(skuId), actor }) as const;
-  const extras = (names: string[], actor: ActorCtx = staff()) =>
-    ({
-      type: 'SetSessionExtras',
-      extras: names.map((name) => ({ name, qty: '1', unit: 'pcs' })),
-      actor,
-    }) as const;
-  const sent = (...before: Parameters<typeof step>[1][]) =>
-    steps(startedDraft(), [...before, { type: 'Submit', actor: staff() }]).state;
-
-  test('the last product cannot be set to zero', () => {
-    const state = sent(adjust('sku-1', '1'));
-    expect(() => decide(state, adjust('sku-1', '0'), { clock })).toThrow(
-      'order.errors.sentOrderEmpty',
-    );
-  });
-
-  test('one of two products can, and so can the last when another item remains', () => {
-    let state = sent(adjust('sku-1', '1'), adjust('sku-2', '2'));
-    state = step(state, adjust('sku-1', '0'));
-    expect(state.status).toBe('submitted');
-    expect(() => decide(state, adjust('sku-2', '0'), { clock })).toThrow(
-      'order.errors.sentOrderEmpty',
-    );
-
-    const withOther = sent(adjust('sku-1', '1'), extras(['Paper cups']));
-    expect(step(withOther, adjust('sku-1', '0')).status).toBe('submitted');
-  });
-
-  test('the list of other items cannot be cleared when it is all the order has', () => {
-    const state = sent(extras(['Paper cups']));
-    expect(() => decide(state, extras([]), { clock })).toThrow('order.errors.sentOrderEmpty');
-    // Replaced by another item, or cleared while a product remains: fine.
-    expect(step(state, extras(['Napkins'])).extras).toHaveLength(1);
-    const withProduct = sent(adjust('sku-1', '1'), extras(['Paper cups']));
-    expect(step(withProduct, extras([])).extras).toHaveLength(0);
-  });
-
-  test('a draft can be emptied, and a reviewer who is not the sender is not held to this', () => {
-    const draft = step(startedDraft(), adjust('sku-1', '1'));
-    expect(step(draft, adjust('sku-1', '0')).status).toBe('draft');
-
-    const reviewer = manager(['order.claim', 'order.approve', 'order.draft']);
-    const claimed = step(sent(adjust('sku-1', '1')), { type: 'Claim', actor: reviewer });
-    const zeroed = step(claimed, {
-      ...adjust('sku-1', '0', reviewer),
-      targetMemberId: 'mem-staff-a',
-    });
-    expect(zeroed.status).toBe('submitted');
-  });
-});
-
 describe('order.SetSessionNote', () => {
   test('owner sets a session note in draft state', () => {
     const me = staff(['order.draft'], 'mem-A');

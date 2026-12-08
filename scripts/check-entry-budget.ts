@@ -54,8 +54,7 @@ export function checkBudget(
     const body = read(url);
     return { url, bytes: body.length, gzip: gzipSync(body, { level: 9 }).length };
   });
-  if (files.length === 0)
-    throw new Error('index.html loads no module script — is this a vite build?');
+  if (files.length === 0) throw new Error('index.html loads no module script — is this a vite build?');
   const gzipTotal = files.reduce((sum, f) => sum + f.gzip, 0);
   return { files, gzipTotal, budget, ok: gzipTotal <= budget };
 }
